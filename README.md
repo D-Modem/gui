@@ -2,7 +2,8 @@
 
 # D-Modem desktop app
 
-The D-Modem desktop app is one Win32 app for Windows, macOS and Linux. The
+The D-Modem desktop app is one Win32 app for Windows, macOS, Linux and
+Haiku. The
 site of the app is <https://d-modem.github.io/gui/>.
 
 The app has the modem built in, so it needs no dmodemd (refer to
@@ -22,11 +23,11 @@ thin Win32 shell over one small C library, libdmodemctl.
 - **Call Stats**: the rate, modulation, error control and line figures of the last call (AT#UD, ATI11)
 - **Line settings**: a SIP account, a USB modem, or a modem that already runs (dmodemd, or a hardware modem such as the MultiTech MT9234MU). **Look for a modem** finds the modem and its port
 
-| | Windows | macOS | Linux |
-| --- | --- | --- | --- |
-| Toolkit | Win32, C++ | Win32, over the Cocoa layer of [clang-retro MFC](https://github.com/clang-retro/mfc) | Win32, over the X11 and Wayland layer of clang-retro MFC |
-| Built with | [clang-retro](https://clang-retro.github.io/), MinGW or MSVC | clang | clang |
-| Runs on | Windows 95 and later | arm64 (Apple silicon) and x86_64 (Intel Mac). Also Mac OS X 10.4 and later on PowerPC and i386 | x86_64 |
+| | Windows | macOS | Linux | Haiku |
+| --- | --- | --- | --- | --- |
+| Toolkit | Win32, C++ | Win32, over the Cocoa layer of [clang-retro MFC](https://github.com/clang-retro/mfc) | Win32, over the X11 and Wayland layer of clang-retro MFC | Win32, over the Interface Kit layer of clang-retro MFC |
+| Built with | [clang-retro](https://clang-retro.github.io/), MinGW or MSVC | clang | clang | clang (cross-built on Linux) |
+| Runs on | Windows 95 and later | arm64 (Apple silicon) and x86_64 (Intel Mac). Also Mac OS X 10.4 and later on PowerPC and i386 | x86_64 | R1/beta6 and later, x86_64 |
 
 The source code of the app is the same on each system. Refer to "The
 Windows app on Linux and macOS" in [Design](docs/design.md).
@@ -39,7 +40,7 @@ Windows app on Linux and macOS" in [Design](docs/design.md).
 
 The [nightly release](https://github.com/D-Modem/gui/releases/tag/nightly)
 has the app from the newest build of `main`: for Windows 95 and later, for
-Windows 7 and later, for Linux, and for macOS. A workflow
+Windows 7 and later, for Linux, for macOS, and for Haiku. A workflow
 (`.github/workflows/nightly.yml`) replaces the release one time each day.
 When `main` has no new commits, the release does not change. When the
 main branch of D-Modem changes, a workflow moves the built-in modem to it
@@ -67,6 +68,7 @@ For Windows (with clang-retro) and macOS, refer to
 - [The site](https://d-modem.github.io/gui/): the home page, the downloads and all the pages below
 - [Features](docs/features.md): each page and menu of the app
 - [Building](docs/building.md): Windows with clang-retro, and the app on Linux and macOS
+- [The app on Haiku](docs/haiku.md): install, build, serial ports and limits
 - [The built-in modem](docs/embedded-modem.md): the modem inside the app, with no dmodemd
 - [Design](docs/design.md): how the app is built, hardware modems (the MultiTech MT9234MU), the Windows 9x notes, and the app on Linux and macOS
 - [libdmodemctl](core/include/dmodemctl.h): the API of the library

@@ -1,8 +1,14 @@
-# The Windows app (windows/) for Linux and macOS, over the portable Win32
-# layer of clang-retro MFC (libwinport, in port/ of that project).
+# The Windows app (windows/) for Linux, macOS and Haiku, over the
+# portable Win32 layer of clang-retro MFC (libwinport, in port/ of that
+# project).
 #
 #   cmake -B build -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC=/path/to/mfc \
 #         -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+#
+# Haiku, from Linux (cmake/haiku.cmake and docs/haiku.md):
+#
+#   cmake -B build -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC=/path/to/mfc \
+#         -DCMAKE_TOOLCHAIN_FILE=cmake/haiku.cmake -DHAIKU_SYSROOT=/path/to/sysroot
 enable_language(CXX)
 
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -45,6 +51,9 @@ if(MACOSX_LEGACY_TARGET)
   set(WINPORT_TARGET "${MACOSX_LEGACY_TARGET}")
 elseif(APPLE)
   set(WINPORT_TARGET "${_arch_apple}-apple-macos11")
+elseif(HAIKU)
+  # (the Haiku toolchain file gives the triple and the sysroot)
+  set(WINPORT_TARGET "${HAIKU_TRIPLE}")
 else()
   set(WINPORT_TARGET "${_arch_linux}-linux-gnu")
 endif()
@@ -67,6 +76,10 @@ if(MACOSX_LEGACY_TARGET)
     SDK=${MACOSX_LEGACY_SDK} LIBCXX=${MACOSX_LEGACY_SYSROOT}
     CCTOOLS=${MACOSX_LEGACY_CCTOOLS}/bin/powerpc-apple-darwin8-
     "CXXFLAGS=-O2 -include cstdlib")
+elseif(HAIKU)
+  # (Haiku's C++ library is libstdc++, which the sysroot has)
+  set(_winport_make_args STDLIB= CXX=${_winport_cxx} AR=${CMAKE_AR}
+    SYSROOT=${HAIKU_SYSROOT})
 else()
   set(_winport_make_args STDLIB= CXX=${_winport_cxx} AR=${CMAKE_AR})
 endif()
@@ -120,6 +133,14 @@ if(MACOSX_LEGACY_TARGET)
   target_link_libraries(dmodem-win32 PRIVATE "-framework Cocoa" "-framework OpenGL" pthread)
 elseif(APPLE)
   target_link_libraries(dmodem-win32 PRIVATE "-framework Cocoa" pthread)
+elseif(HAIKU)
+  # (the USB devices for Look for a modem, from the USB Kit:
+  # windows/src/ports_haiku.cpp, with Haiku's headers only)
+  target_sources(dmodem-win32 PRIVATE "${_win}/src/ports_haiku.cpp")
+  # (libbe: the Interface Kit; libdevice: the USB Kit; libnetwork: the
+  # sockets; libbsd: dl_iterate_phdr. libroot has the rest, dlopen and
+  # the threads too.)
+  target_link_libraries(dmodem-win32 PRIVATE be device network bsd)
 else()
   target_link_libraries(dmodem-win32 PRIVATE dl pthread)
 endif()
@@ -127,7 +148,7 @@ endif()
 # The install on Linux (cmake --install): the app, its desktop entry,
 # its AppStream data and its icon. Also the firmware of the MultiTech
 # MT9234MU (the licence is unknown: firmware/README.md).
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT HAIKU)
   include(GNUInstallDirs)
   install(TARGETS dmodem-win32 RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
   install(FILES data/io.github.d_modem.DModem.desktop

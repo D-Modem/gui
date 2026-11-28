@@ -52,6 +52,11 @@ for an Intel Mac on a Mac with Apple silicon, add
 `-DCMAKE_OSX_ARCHITECTURES=x86_64` to the first command. Set one
 architecture only. The app cannot be a universal binary.
 
+## Haiku
+
+You build the app for Haiku (x86_64) on Linux, with clang and a sysroot
+of Haiku's packages. Refer to [The app on Haiku](haiku.md#build).
+
 ## Mac OS X 10.4 and later (PowerPC and Intel)
 
 The app for Mac OS X 10.4 (Tiger) and later builds on Linux. It uses the

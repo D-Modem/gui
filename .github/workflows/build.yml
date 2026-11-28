@@ -1,6 +1,6 @@
 # Builds and tests the app (windows/) and the library that it uses
-# (core/, ssh/): on Windows 95 to Windows 11, and on Linux and macOS over
-# clang-retro MFC's portable Win32 layer (winport/)
+# (core/, ssh/): on Windows 95 to Windows 11, and on Linux, macOS and
+# Haiku over clang-retro MFC's portable Win32 layer (winport/)
 name: Build
 
 # The nightly release (nightly.yml) takes its files from this
@@ -249,6 +249,51 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: dmodem-win32-macos-${{ matrix.arch }}.tar.gz
+
+  # The app for Haiku (x86_64), cross-built on Linux with the runner's
+  # clang against a sysroot of Haiku's own packages (D-Modem's
+  # platforms/haiku/haiku_sysroot.py, which checks them against the
+  # repositories' SHA-256). Nothing here runs the app: that needs a
+  # Haiku guest. Refer to docs/haiku.md.
+  winport-haiku:
+    name: Windows app on Haiku, the modem built in (clang-retro MFC's Win32 layer)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          repository: clang-retro/mfc
+          path: mfc
+          submodules: recursive
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build clang lld llvm libzstd1 python3
+      - name: Haiku packages cache
+        uses: actions/cache@v4
+        with:
+          path: haiku-packages
+          key: haiku-packages-${{ hashFiles('external/D-Modem/platforms/haiku/haiku_sysroot.py') }}
+      - name: Sysroot
+        run: python3 external/D-Modem/platforms/haiku/haiku_sysroot.py haiku-sysroot --cache haiku-packages
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/haiku.cmake" \
+            -DHAIKU_SYSROOT="$PWD/haiku-sysroot" \
+            -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc"
+          cmake --build build --target dmodem-win32
+      - name: The built-in modem is in the app
+        run: llvm-nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
+      - name: Package
+        run: tar -C build/winport -czf dmodem-win32-haiku-x86_64.tar.gz dmodem-win32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmodem-win32-haiku
+          path: dmodem-win32-haiku-x86_64.tar.gz
 
   # The app for Mac OS X 10.4 (Tiger) and later, PowerPC and Intel
   # (i386), as one fat program, over the Mac OS X 10.0-10.5 port of

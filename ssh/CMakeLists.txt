@@ -38,6 +38,11 @@ if(WIN32)
 elseif(UNIX)
   find_package(Threads REQUIRED)
   target_link_libraries(dmodemssh PUBLIC Threads::Threads)
+  # Haiku has the sockets in libnetwork and strsep (for libssh) in
+  # libbsd, not in libroot
+  if(HAIKU)
+    target_link_libraries(dmodemssh PUBLIC network bsd)
+  endif()
 endif()
 if(MSVC)
   target_compile_options(dmodemssh PRIVATE /W4 /wd4996)
