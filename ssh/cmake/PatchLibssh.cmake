@@ -150,3 +150,31 @@ dmodem_patch(src/misc.c
 
 #define dmodem_if_nametoindex if_nametoindex /* D-Modem */
 ")
+
+# The terminal modes that Haiku's termios.h does not have (IMAXBEL,
+# VREPRINT, VWERASE, VLNEXT, VDISCARD): sent only where they are.
+dmodem_patch(src/ttyopts.c
+  "    SSH_ENCODE_INPUT_OPT(IMAXBEL)
+"
+  "#ifdef IMAXBEL /* D-Modem: not on Haiku */
+    SSH_ENCODE_INPUT_OPT(IMAXBEL)
+#endif
+")
+dmodem_patch(src/ttyopts.c
+  "    SSH_ENCODE_CC_OPT(VREPRINT)
+    SSH_ENCODE_CC_OPT(VWERASE)
+    SSH_ENCODE_CC_OPT(VLNEXT)
+"
+  "#ifdef VREPRINT /* D-Modem: not on Haiku */
+    SSH_ENCODE_CC_OPT(VREPRINT)
+    SSH_ENCODE_CC_OPT(VWERASE)
+    SSH_ENCODE_CC_OPT(VLNEXT)
+#endif
+")
+dmodem_patch(src/ttyopts.c
+  "    SSH_ENCODE_CC_OPT(VDISCARD)
+"
+  "#ifdef VDISCARD /* D-Modem: not on Haiku */
+    SSH_ENCODE_CC_OPT(VDISCARD)
+#endif
+")

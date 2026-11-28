@@ -13,6 +13,12 @@
  *     USB maker and product of each port. A MultiTech MT9234MU with no
  *     firmware has no port: ports_problem() tells you what to do.
  *   - macOS (winport/): the /dev/cu.* devices.
+ *   - Haiku (winport/): the devices in /dev/ports: pc_serial0 and the
+ *     other ports of the computer, and usb0 and the other USB serial
+ *     ports and USB modems (CDC-ACM) of the usb_serial driver, with the
+ *     USB maker and product of each one from the USB Kit
+ *     (ports_haiku.cpp). A CDC-ACM device that takes AT commands is a
+ *     modem.
  */
 #include "app.h"
 
@@ -280,6 +286,118 @@ void ports_problem(char *out, int n)
 {
 	if (n > 0)
 		out[0] = '\0';
+}
+
+#elif defined(__HAIKU__)
+
+#include "ports_haiku.h"
+
+/* the directory of the serial ports (a test can give another one) */
+#ifndef PORTS_DEVDIR
+#define PORTS_DEVDIR "/dev/ports"
+#endif
+
+/* Compares two port names for qsort: in the order of their names. */
+static int by_name(const void *a, const void *b)
+{
+	return strcmp(((const PortInfo *)a)->name, ((const PortInfo *)b)->name);
+}
+
+/* Gives the ports of /dev/ports in the order of their names, with the
+   names of their USB devices and the CDC-ACM modems from the USB Kit. */
+int ports_list(PortInfo *out, int max)
+{
+	int count = 0;
+	DIR *d = opendir(PORTS_DEVDIR);
+	if (!d)
+		return 0;
+	struct dirent *e;
+	while ((e = readdir(d)) != NULL) {
+		const char *n = e->d_name;
+		if (n[0] == '.')
+			continue;
+		char path[64];
+		_snprintf(path, sizeof(path), PORTS_DEVDIR "/%s", n);
+		path[sizeof(path) - 1] = '\0';
+		/* (usb_serial names each USB port usbN: a serial adapter
+		   or a CDC-ACM modem; the ports of the computer are
+		   pc_serialN) */
+		count = add(out, count, max, path,
+			    !strncmp(n, "usb", 3) ? "USB serial port or modem" :
+			    !strncmp(n, "pc_serial", 9) ? "Serial port" : NULL,
+			    0);
+	}
+	closedir(d);
+	/* (the order of COM1, COM2 and on in clang-retro MFC) */
+	qsort(out, (size_t)count, sizeof(out[0]), by_name);
+
+	/* The USB devices with a usbN port, in the order of their places
+	   on the buses, which is the order that usb_serial numbers them
+	   in when the computer starts. When there are as many devices as
+	   usbN ports, each port gets the maker, the product and the modem
+	   flag of its device. */
+	HaikuUsbSerial usb[32];
+	int n_usb = haiku_usb_serial(usb, 32), n_serial = 0;
+	for (int i = 0; i < n_usb; i++)
+		if (usb[i].has_port)
+			usb[n_serial++] = usb[i];
+	int n_ports = 0;
+	for (int i = 0; i < count; i++)
+		if (!strncmp(out[i].name, PORTS_DEVDIR "/usb", sizeof(PORTS_DEVDIR "/usb") - 1))
+			n_ports++;
+	if (n_serial > 0 && n_serial == n_ports) {
+		int k = 0;
+		for (int i = 0; i < count; i++) {
+			if (strncmp(out[i].name, PORTS_DEVDIR "/usb", sizeof(PORTS_DEVDIR "/usb") - 1))
+				continue;
+			if (usb[k].desc[0])
+				copy(out[i].desc, usb[k].desc, sizeof(out[i].desc));
+			const char *mt = NULL;
+			for (int m = 0; m < N_MULTITECH; m++) {
+				char pid[8];
+				_snprintf(pid, sizeof(pid), "%04x", usb[k].product);
+				pid[sizeof(pid) - 1] = '\0';
+				if (usb[k].vendor == 0x06e0 && !_stricmp(pid, multitech[m].product))
+					mt = multitech[m].name;
+			}
+			if (mt)
+				copy(out[i].desc, mt, sizeof(out[i].desc));
+			out[i].modem = usb[k].modem || mt;
+			k++;
+		}
+	}
+	modems_first(out, count);
+	return count;
+}
+
+/* Tells why a modem that is connected has no port on Haiku (the
+   MultiTech MT9234MU has no driver), or gives an empty string. */
+void ports_problem(char *out, int n)
+{
+	if (n <= 0)
+		return;
+	out[0] = '\0';
+	/* A MultiTech modem with no usbN port: usb_serial has no driver
+	   for its USB UART (a TI TUSB3410). */
+	HaikuUsbSerial usb[32];
+	int n_usb = haiku_usb_serial(usb, 32);
+	for (int i = 0; i < n_usb; i++) {
+		if (usb[i].vendor != 0x06e0 || usb[i].has_port)
+			continue;
+		for (int m = 0; m < N_MULTITECH; m++) {
+			char pid[8];
+			_snprintf(pid, sizeof(pid), "%04x", usb[i].product);
+			pid[sizeof(pid) - 1] = '\0';
+			if (_stricmp(pid, multitech[m].product))
+				continue;
+			_snprintf(out, (size_t)n,
+				  "%s: Haiku has no serial port driver for "
+				  "this modem. Use a modem with a serial port, "
+				  "or a CDC-ACM USB modem.", multitech[m].name);
+			out[n - 1] = '\0';
+			return;
+		}
+	}
 }
 
 #else /* Linux */
