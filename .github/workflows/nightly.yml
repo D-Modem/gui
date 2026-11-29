@@ -77,6 +77,7 @@ jobs:
           take dmodem-win32-macos-x86_64 dmodem-win32-macos-x86_64.tar.gz
           take dmodem-win32-macosx-legacy dmodem-win32-macosx10.4.tar.gz
           take dmodem-win32-macos9 dmodem-win32-macos9.bin
+          take dmodem-win32-haiku dmodem-win32-haiku-x86_64.tar.gz
           (cd out && sha256sum * > SHA256SUMS)
           ls -l out
           {
@@ -93,6 +94,7 @@ jobs:
             echo "| \`dmodem-win32-macos-x86_64.tar.gz\` | The app on macOS with the modem built in, x86_64 (Intel Mac) |"
             echo "| \`dmodem-win32-macosx10.4.tar.gz\` | The app on Mac OS X 10.4 (Tiger) and later with the modem built in, one program for PowerPC and Intel (i386). Not tested on a Mac yet |"
             echo "| \`dmodem-win32-macos9.bin\` | The app on Mac OS 9 (PowerPC) with the modem built in, in MacBinary. Not tested on a Mac yet |"
+            echo "| \`dmodem-win32-haiku-x86_64.tar.gz\` | The app on Haiku R1/beta6 and later with the modem built in, x86_64. Needs \`pkgman install libusb\` |"
             echo "| \`SHA256SUMS\` | The SHA-256 of each file |"
             if [ -f missing ]; then
               echo

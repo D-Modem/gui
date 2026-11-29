@@ -97,6 +97,14 @@ struct Config {
 	int voicemail, vm_rings, vm_max;
 };
 
+/* the version of the app, for the splash and About */
+#define DMODEM_GUI_VERSION "1.0.0"
+
+/* the start-up splash (splash.cpp): false when the command line has
+   -nosplash; show the splash and return when it closes */
+bool splash_wanted(const char *cmd);
+void splash_show(HINSTANCE inst);
+
 /* where the app keeps its files: %APPDATA%\D-Modem, or beside the
    app */
 void app_data_dir(char *out, int n);
@@ -155,6 +163,8 @@ void link_embed(WPARAM w, LPARAM l);
 void link_type(const char *data, int n);
 /* bytes to the far end as they are (a file transfer's) */
 void link_send(const char *data, int n);
+/* the counts of bytes that went to the modem (tx) and came from it (rx) */
+void link_traffic(unsigned long *tx, unsigned long *rx);
 /* how many more bytes link_send can take now */
 int link_room();
 int link_command(const char *cmd, int flags, ResponseFn fn, void *data);
@@ -179,6 +189,8 @@ void link_wait(int tag, ResponseFn fn, void *data);
 /* main.cpp */
 void app_log(const char *line);
 void app_message(const char *text);     /* the status bar's */
+/* the number that a data or voice call dials, for the status bar */
+void app_dialling(const char *number);
 /* the modem's events, the state */
 void app_event(const dmc_event *ev);
 void app_state();
@@ -291,6 +303,35 @@ bool call_waiting();
 void call_wait(bool on);
 void call_opened();
 
+/* phonebook.cpp: the phone book (names and numbers, in [sessions] of
+   dmodem.ini), for the Modem and Phone pages and the Call dialog */
+struct PhoneEntry {
+	char name[64];
+	char number[128];
+};
+/* Reads the entries from dmodem.ini again. */
+void phonebook_reload();
+/* Gives the number of entries. */
+int phonebook_count();
+/* Gives entry i (in the order of the names), or NULL. */
+const PhoneEntry *phonebook_entry(int i);
+/* Gives the index of the entry called name (case is ignored), or -1. */
+int phonebook_find(const char *name);
+/* Adds an entry, or changes the entry called old_name (NULL: a new
+   one, or the entry that has the same name). Returns false if the
+   phone book is full or name or number is empty. */
+bool phonebook_put(const char *old_name, const char *name,
+		   const char *number);
+/* Removes the entry called name. */
+void phonebook_remove(const char *name);
+/* What the phone book control gives its page: the number of the entry
+   that the user clicked (dial false) or double-clicked (dial true). */
+typedef void (*PhonebookFn)(const char *number, bool dial);
+/* Makes a phone book control (a group box, the list, the New, Edit and
+   Remove buttons) on parent, with the id id. New starts with the text
+   of the control number_id of parent. */
+HWND phonebook_new(HWND parent, int id, int number_id, PhonebookFn fn);
+
 /* termset.cpp: Terminal Settings, for the modem's terminal or the
    Remote page's ([terminal], [remote_terminal] in dmodem.ini) */
 void termset_apply(HWND view, bool remote);
@@ -353,7 +394,20 @@ HWND settings_page_new(HWND parent);
    the line settings and the modem are now; its height */
 HWND pathview_new(HWND parent);
 void pathview_update();
+/* tray.cpp: the icon in the notification area */
+void tray_init(HWND w);
+/* the icon for the modem state, and its tip (ANSI) */
+void tray_state(int st, const char *text);
+void tray_tick();
+/* the icon of a failed call (BUSY, NO CARRIER), for a short time */
+void tray_failed();
+/* true when the main window's message was for the icon */
+bool tray_message(UINT m, WPARAM wp, LPARAM lp);
+void tray_remove();
 int pathview_height();
+/* the headline when a step of the path needs setup ("Not ready: SIP (no
+   account set up)"); false when no step needs setup */
+bool pathview_not_ready(char *out, int n);
 void settings_page_layout(HWND page, int w, int h);
 void settings_load();
 void settings_clear();

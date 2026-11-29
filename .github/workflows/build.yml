@@ -1,6 +1,6 @@
 # Builds and tests the app (windows/) and the library that it uses
-# (core/, ssh/): on Windows 95 to Windows 11, and on Linux and macOS over
-# clang-retro MFC's portable Win32 layer (winport/)
+# (core/, ssh/): on Windows 95 to Windows 11, and on Linux, macOS and
+# Haiku over clang-retro MFC's portable Win32 layer (winport/)
 name: Build
 
 # The nightly release (nightly.yml) takes its files from this
@@ -250,14 +250,60 @@ jobs:
           name: ${{ matrix.artifact }}
           path: dmodem-win32-macos-${{ matrix.arch }}.tar.gz
 
+  # The app for Haiku (x86_64), cross-built on Linux with the runner's
+  # clang against a sysroot of Haiku's own packages (D-Modem's
+  # platforms/haiku/haiku_sysroot.py, which checks them against the
+  # repositories' SHA-256). Nothing here runs the app: that needs a
+  # Haiku guest. Refer to docs/haiku.md.
+  winport-haiku:
+    name: Windows app on Haiku, the modem built in (clang-retro MFC's Win32 layer)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          repository: clang-retro/mfc
+          path: mfc
+          submodules: recursive
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build clang lld llvm libzstd1 python3
+      - name: Haiku packages cache
+        uses: actions/cache@v4
+        with:
+          path: haiku-packages
+          key: haiku-packages-${{ hashFiles('external/D-Modem/platforms/haiku/haiku_sysroot.py') }}
+      - name: Sysroot
+        run: python3 external/D-Modem/platforms/haiku/haiku_sysroot.py haiku-sysroot --cache haiku-packages
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/haiku.cmake" \
+            -DHAIKU_SYSROOT="$PWD/haiku-sysroot" \
+            -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc"
+          cmake --build build --target dmodem-win32
+      - name: The built-in modem is in the app
+        run: llvm-nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
+      - name: Package
+        run: tar -C build/winport -czf dmodem-win32-haiku-x86_64.tar.gz dmodem-win32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmodem-win32-haiku
+          path: dmodem-win32-haiku-x86_64.tar.gz
+
   # The app for Mac OS X 10.4 (Tiger) and later, PowerPC and Intel
   # (i386), as one fat program, over the Mac OS X 10.0-10.5 port of
   # clang-retro MFC (cmake/macosx-legacy.cmake). All of it builds on
   # Linux: clang of clang-retro/llvm (its llvm-prebuilt release, which
   # has emulated TLS for 10.4), the macosx10.4 sysroot of dos-sdk (libc++
-  # and Apple's MacOSX10.4u.sdk, under Apple's license), and Apple's ld64
-  # and ar for PowerPC (dos-sdk's scripts/build-cctools-ppc.sh, kept in
-  # the cache).
+  # and the builtins), the Mac OS X 10.4 SDK of clang-retro/macosx-sdk
+  # (built from its main branch: stub libraries, start files and
+  # headers, with no file from Apple), and ld64 and ar for PowerPC
+  # (dos-sdk's scripts/build-cctools-ppc.sh, kept in the cache).
   winport-macosx-legacy:
     name: Windows app on Mac OS X 10.4 and later (PowerPC and i386), the modem built in
     runs-on: ubuntu-24.04
@@ -276,6 +322,10 @@ jobs:
         with:
           repository: clang-retro/dos-sdk
           path: dos-sdk
+      - uses: actions/checkout@v4
+        with:
+          repository: clang-retro/macosx-sdk
+          path: macosx-sdk
       - name: Packages
         run: |
           sudo apt-get update
@@ -292,7 +342,7 @@ jobs:
           rm llvm.tar.zst
           "$RUNNER_TEMP/llvm/bin/clang" --version | head -1
           echo "MACOSX_LEGACY_LLVM=$RUNNER_TEMP/llvm" >> "$GITHUB_ENV"
-      - name: The macosx10.4 sysroot (libc++ and MacOSX10.4u.sdk)
+      - name: The macosx10.4 sysroot (libc++ and the builtins)
         run: |
           sh dos-sdk/packaging/get-toolchain.sh -s macosx10.4 "$RUNNER_TEMP/sysroots"
           echo "MACOSX_LEGACY_SYSROOT=$RUNNER_TEMP/sysroots/macosx10.4" >> "$GITHUB_ENV"
@@ -306,6 +356,12 @@ jobs:
         run: |
           PREFIX="$RUNNER_TEMP/cctools-ppc" SRC="$RUNNER_TEMP/cctools-port" \
             sh dos-sdk/scripts/build-cctools-ppc.sh > cctools.log 2>&1 || { tail -50 cctools.log; exit 1; }
+      - name: The Mac OS X 10.4 SDK (clang-retro/macosx-sdk)
+        run: |
+          PATH="$RUNNER_TEMP/cctools-ppc/bin:$PATH" CLANG="$MACOSX_LEGACY_LLVM/bin/clang" \
+            OUT="$RUNNER_TEMP/macosx-sdk" sh macosx-sdk/build-sysroot.sh 10.4
+          test -f "$RUNNER_TEMP/macosx-sdk/macosx10.4/usr/lib/crt1.o"
+          echo "MACOSX_LEGACY_SDK=$RUNNER_TEMP/macosx-sdk/macosx10.4" >> "$GITHUB_ENV"
       - name: Build (PowerPC and i386)
         run: |
           export MACOSX_LEGACY_CCTOOLS="$RUNNER_TEMP/cctools-ppc"

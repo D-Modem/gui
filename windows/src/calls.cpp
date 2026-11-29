@@ -4,8 +4,9 @@
  *
  * calls.cpp - the Call menu's Call dialog: the sessions, as
  *             HyperTerminal's connection files have them (a name and a
- *             number, kept in [sessions] of dmodem.ini), the number to
- *             dial chosen or typed; and Wait for a Call (ATS0=1).
+ *             number: the entries of the phone book, phonebook.cpp),
+ *             the number to dial chosen or typed; and Wait for a Call
+ *             (ATS0=1).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,77 +15,21 @@
 #include "app.h"
 #include "resource.h"
 
-#define MAX_SESSIONS 64
-
-struct Session {
-	char name[64];
-	char number[128];
-};
-
-static Session sessions[MAX_SESSIONS];
-static int n_sessions;
 static char *dial_out;                  /* the number chosen, for the caller */
 static int dial_max;
 
-static void ini(char *out, int n)
-{
-	char dir[MAX_PATH];
-	app_data_dir(dir, sizeof(dir));
-	_snprintf(out, n, "%s\\dmodem.ini", dir);
-	out[n - 1] = '\0';
-}
-
-static void load()
-{
-	char path[MAX_PATH], key[32];
-	ini(path, sizeof(path));
-	n_sessions = 0;
-	int n = (int)GetPrivateProfileInt("sessions", "count", 0, path);
-	for (int i = 0; i < n && n_sessions < MAX_SESSIONS; i++) {
-		Session *s = &sessions[n_sessions];
-		_snprintf(key, sizeof(key), "name%d", i + 1);
-		GetPrivateProfileString("sessions", key, "", s->name, sizeof(s->name), path);
-		_snprintf(key, sizeof(key), "number%d", i + 1);
-		GetPrivateProfileString("sessions", key, "", s->number, sizeof(s->number), path);
-		if (s->name[0])
-			n_sessions++;
-	}
-}
-
-static void save()
-{
-	char path[MAX_PATH], key[32], v[16];
-	ini(path, sizeof(path));
-	/* (the section written again: no entries left from before) */
-	WritePrivateProfileString("sessions", NULL, NULL, path);
-	_snprintf(v, sizeof(v), "%d", n_sessions);
-	WritePrivateProfileString("sessions", "count", v, path);
-	for (int i = 0; i < n_sessions; i++) {
-		_snprintf(key, sizeof(key), "name%d", i + 1);
-		WritePrivateProfileString("sessions", key, sessions[i].name, path);
-		_snprintf(key, sizeof(key), "number%d", i + 1);
-		WritePrivateProfileString("sessions", key, sessions[i].number, path);
-	}
-}
-
-static int find(const char *name)
-{
-	for (int i = 0; i < n_sessions; i++)
-		if (!lstrcmpi(sessions[i].name, name))
-			return i;
-	return -1;
-}
-
+/* Fills the Session box with the names of the phone book, sel typed. */
 static void fill(HWND d, const char *sel)
 {
 	HWND c = GetDlgItem(d, IDC_C_NAME);
 	SendMessage(c, CB_RESETCONTENT, 0, 0);
-	for (int i = 0; i < n_sessions; i++)
-		SendMessage(c, CB_ADDSTRING, 0, (LPARAM)sessions[i].name);
+	for (int i = 0; i < phonebook_count(); i++)
+		SendMessage(c, CB_ADDSTRING, 0, (LPARAM)phonebook_entry(i)->name);
 	SetWindowText(c, sel);
 }
 
-/* the session chosen in the list: its number */
+/* Puts the number of the session chosen in the list in the Phone
+   number box. */
 static void picked(HWND d)
 {
 	int i = (int)SendDlgItemMessage(d, IDC_C_NAME, CB_GETCURSEL, 0, 0);
@@ -92,20 +37,22 @@ static void picked(HWND d)
 	if (i < 0)
 		return;
 	SendDlgItemMessage(d, IDC_C_NAME, CB_GETLBTEXT, (WPARAM)i, (LPARAM)name);
-	int k = find(name);
+	int k = phonebook_find(name);
 	if (k >= 0)
-		SetDlgItemText(d, IDC_C_NUMBER, sessions[k].number);
+		SetDlgItemText(d, IDC_C_NUMBER, phonebook_entry(k)->number);
 }
 
+/* The Call dialog: a session chosen or typed, saved or deleted; Call
+   gives its number to the caller. */
 static INT_PTR CALLBACK call_proc(HWND d, UINT m, WPARAM wp, LPARAM lp)
 {
 	(void)lp;
 	char name[64], number[128];
 	switch (m) {
 	case WM_INITDIALOG:
-		fill(d, n_sessions ? sessions[0].name : "");
-		if (n_sessions)
-			SetDlgItemText(d, IDC_C_NUMBER, sessions[0].number);
+		fill(d, phonebook_count() ? phonebook_entry(0)->name : "");
+		if (phonebook_count())
+			SetDlgItemText(d, IDC_C_NUMBER, phonebook_entry(0)->number);
 		return TRUE;
 	case WM_COMMAND:
 		GetDlgItemText(d, IDC_C_NAME, name, sizeof(name));
@@ -115,36 +62,22 @@ static INT_PTR CALLBACK call_proc(HWND d, UINT m, WPARAM wp, LPARAM lp)
 			if (HIWORD(wp) == CBN_SELCHANGE)
 				picked(d);
 			return TRUE;
-		case IDC_C_SAVE: {
+		case IDC_C_SAVE:
 			if (!name[0] || !number[0]) {
 				MessageBox(d, "Type a name and a number to save the session.",
 					   "Call", MB_OK | MB_ICONINFORMATION);
 				return TRUE;
 			}
-			int k = find(name);
-			if (k < 0) {
-				if (n_sessions >= MAX_SESSIONS)
-					return TRUE;
-				k = n_sessions++;
-			}
-			_snprintf(sessions[k].name, sizeof(sessions[k].name), "%s", name);
-			_snprintf(sessions[k].number, sizeof(sessions[k].number), "%s", number);
-			save();
+			phonebook_put(name, name, number);
 			fill(d, name);
 			return TRUE;
-		}
-		case IDC_C_DELETE: {
-			int k = find(name);
-			if (k < 0)
+		case IDC_C_DELETE:
+			if (phonebook_find(name) < 0)
 				return TRUE;
-			memmove(&sessions[k], &sessions[k + 1],
-				(size_t)(n_sessions - k - 1) * sizeof(Session));
-			n_sessions--;
-			save();
+			phonebook_remove(name);
 			fill(d, "");
 			SetDlgItemText(d, IDC_C_NUMBER, "");
 			return TRUE;
-		}
 		case IDOK:
 			if (!number[0]) {
 				MessageBox(d, "Type a number or a SIP address (sip:user@host) to call.",
@@ -164,9 +97,11 @@ static INT_PTR CALLBACK call_proc(HWND d, UINT m, WPARAM wp, LPARAM lp)
 	return FALSE;
 }
 
+/* Shows the Call dialog. Returns true and the number in number when the
+   user pushes Call. */
 bool call_dialog(HWND parent, char *number, int n)
 {
-	load();
+	phonebook_reload();
 	dial_out = number;
 	dial_max = n;
 	return DialogBoxParam(app.inst, MAKEINTRESOURCE(IDD_CALL), parent,
@@ -175,11 +110,13 @@ bool call_dialog(HWND parent, char *number, int n)
 
 static bool waiting;
 
+/* Gives true while the app waits for a call (ATS0=1). */
 bool call_waiting()
 {
 	return waiting;
 }
 
+/* The result of ATS0: a refusal stops the wait. */
 static void wait_done(const dmc_event *ev, void *data)
 {
 	(void)data;
@@ -189,6 +126,7 @@ static void wait_done(const dmc_event *ev, void *data)
 	}
 }
 
+/* Starts (on) or stops the wait for a call: ATS0=1 or ATS0=0. */
 void call_wait(bool on)
 {
 	waiting = on;
@@ -201,6 +139,7 @@ void call_wait(bool on)
 		    "Not waiting for a call");
 }
 
+/* Sends ATS0=1 again when the modem opens during a wait. */
 void call_opened()
 {
 	if (waiting)

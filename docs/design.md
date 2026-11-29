@@ -23,6 +23,46 @@ test (`core/test`, which CI runs with ASan and UBSan).
 | `dmc_net` | Telnet (option negotiation, terminal type, window size) and rlogin (the handshake, and the window size on the urgent request of the server), for the Remote page |
 | `dmc_daemon_*` | It reads the text that dmodemd prints when it starts: the device that it made, or its error |
 
+## The start-up splash
+
+`windows/src/splash.cpp` shows the splash. `WinMain` makes the main window
+first, but it does not show it. Then it shows the splash. When the splash
+closes, `WinMain` shows the main window. Thus the main window is ready when
+the splash closes.
+
+- The splash is a `WS_POPUP` window, 480 x 280 pixels, at the center of
+  the screen. It stays on top of the other windows. It has the raised 3D
+  edge of a Windows 95 window.
+- The splash uses the colors of the user's scheme, as the rest of the app
+  does: the button face color (`COLOR_BTNFACE`) for the background, and
+  the button text color (`COLOR_BTNTEXT`) for the text.
+- The logo has the mark of D-Modem/brand, the word "D-Modem" in Source
+  Code Pro ExtraBold Italic, and a rainbow pencil line under the word. The
+  logo is in two bitmaps, 400 x 120 pixels, 24-bit: the logo on black
+  (`windows/res/splash-k.bmp`, `IDB_SPLASH_K`) and the logo on white
+  (`windows/res/splash-w.bmp`, `IDB_SPLASH_W`). When the splash opens,
+  the app mixes the two bitmaps with the button face color. For each
+  channel of each pixel, the result is `k + (w - k) * face / 255`. Thus
+  the logo has a transparent background on each color scheme. The app
+  does not use an alpha blend function, so this works on Windows 95 and
+  on each target of clang-retro MFC.
+- The app draws the text at run time: `DMODEM_GUI_VERSION` (`app.h`),
+  the date of the build (`__DATE__`) and the copyright. The font is the
+  dialog font of the system. The version line is bold.
+- A 15 ms timer moves the logo and the text from the right edge to their
+  positions in 1.5 s, with an ease-out curve. The app draws each frame in
+  a memory bitmap first, and then copies the frame to the window. Thus
+  the motion does not flicker.
+- The splash closes at 4 s, or when the user clicks it or pushes a key.
+- `-nosplash` (or `/nosplash`) on the command line stops the splash. The
+  app reads the full command line (`GetCommandLineA`), because the
+  picolibc start-up code does not give the command line to `WinMain`.
+
+To make the two bitmaps again after a change to `assets/splash.svg`,
+install Source Code Pro (ExtraBold Italic), then do these commands:
+
+    node tools/splash.js && python3 tools/splash.py
+
 ## Where the settings come from
 
 The core of dmodemd has one settings model (`Config::model`). This model
@@ -34,9 +74,22 @@ Thus, if a setting is added to the modem, it shows in the app without a
 change here. The library checks a change and sends it as its AT command. The
 app keeps the change when the modem says OK.
 
-The modem keeps no stored profile. Thus the page shows the init string of
-AT!R. Its **Keep** button saves the string in the line settings of the app.
-The app sends the string each time that the modem opens.
+The page has these buttons for the settings of the modem:
+
+- **Defaults** sends AT&F. The modem sets each setting to its default.
+- **Save to NVRAM** sends AT&W. The modem writes the settings to its
+  stored profile. The modem uses the stored profile when it starts and
+  after ATZ. The built-in modem keeps the stored profile in
+  `dmodem0.nvram`, in the folder of `dmodem.ini`. On Windows, `dmodemd`
+  uses the same file when it runs alone. If the modem cannot write its
+  NVRAM, the status bar tells you.
+- **Load from NVRAM** sends ATZ. The modem hangs up a call and sets the
+  settings of its stored profile.
+
+The page also shows the init string of AT!R. Its **Keep** button saves the
+string in the line settings of the app. The app sends the string each time
+that the modem opens. Use the init string for a modem that has no NVRAM
+(for example, `dmodem-ari`).
 
 ## The pages
 
@@ -44,11 +97,11 @@ The app has seven pages:
 
 | Page | Contents |
 | --- | --- |
-| Modem | The state ("Idle", "Dialling", "Online") and its detail (the CONNECT line, the caller), Dial, Answer, Hang Up, the line and the device, Start or Stop |
-| Phone | The state of a voice call, Call and Answer, the keypad (DTMF), Mute and Listen. The answering machine (on or off, rings, the greeting) and its messages |
+| Modem | The state ("Idle", "Dialling", "Online") and its detail (the CONNECT line, the caller), Dial, Answer, Hang Up, the line and the device, Start or Stop. The phone book |
+| Phone | The state of a voice call, Call and Answer, the keypad (DTMF), Mute and Listen. The answering machine (on or off, rings, the greeting) and its messages. The phone book |
 | Terminal | The AT console. The buttons **Full-screen setup** (AT!CF) and **Command-line setup** (AT!CT). The type of terminal |
 | Remote | SSH, Telnet or rlogin. The server, its port (empty: the port of the protocol) and the user. The login method of SSH (keys and the agent, the agent only, a key file, the import of a PuTTY key). Connect. A separate terminal, with its type. The terminal sends its size to the server when the size changes |
-| Settings | The connection path. Groups of settings as native controls, with the changed settings marked. Defaults (ATZ), the init string and Keep |
+| Settings | The connection path. Groups of settings as native controls, with the changed settings marked. Defaults (AT&F), Save to NVRAM (AT&W), Load from NVRAM (ATZ), the init string and Keep |
 | Call Stats | The rows of AT#UD and the report of ATI11, refreshed after each call |
 | Log | The text that dmodemd printed, and the command line that started it |
 
@@ -173,18 +226,53 @@ modem's. `dmodem.ini` keeps the settings in `[terminal]` (the modem) and
   is empty, Telnet sends the name of the terminal type.
 - `exit_on_disconnect` (modem only): the app closes when a call ends.
 
-The status bar shows the connect timer during a call ("Online 0:01:05").
+The status bar has two parts:
+
+- The left part shows the call stage. When there is no call, it shows
+  "Ready", or "Not ready" and the reason. The reason comes from the
+  connection path of the Settings page (for example, "Not ready: SIP (no
+  account set up)"). During a call, it shows "Dialling 5551234",
+  "Ringing: 5551234 NAME (ring 2)", "Answering", "Connected at 50666 bps
+  V92/LAPM/V44", "Hanging up" or "Voice call". A message (for example,
+  "BUSY" or "NO CARRIER") replaces the stage for 5 seconds.
+- The right part shows the timer of the stage ("0:01:05"). The timer
+  starts when the modem dials or answers. It starts again from zero when
+  the call connects.
+
+The app puts an icon in the notification area (`tray.cpp`). The icons
+are pixel art in the 16-colour VGA palette. A computer in an icon is a
+CRT monitor on a desktop case.
+
+- When there is no call, the icon is the app icon.
+- When a call starts (dialling, ringing or answering), the icon is a
+  computer with signal arcs, in an animation.
+- When a call is connected, the icon is two computers and a cable. The
+  screen of the back computer lights when data goes out. The screen of
+  the front computer lights when data comes in.
+- When a call fails (for example, BUSY or NO CARRIER), the icon is the
+  two computers and a red disc with a cross, for 5 seconds.
+
+The tip of the icon shows the call stage. Click the icon to show the main
+window. `tools/tray_icons.py` makes the icon files
+(`windows/res/tray-*.ico`). The winport build has no notification area.
 Send Break (Call menu, or Ctrl+Break in a terminal) sends a break. On a
 COM port, the app holds the line at space for 250 ms (`SetCommBreak`). On
 Telnet, the app sends IAC BRK (`dmc_net_break`). TCP to dmodemd, rlogin
 and SSH cannot send a break, and the status bar tells you.
 
+`phonebook.cpp` has the phone book. An entry is a name and a number (or a
+SIP address). `dmodem.ini` keeps the entries in the `[sessions]` section
+(`count`, `name1`, `number1` ...). The Modem page and the Phone page show
+the phone book with the buttons **New**, **Edit** and **Remove**. Click an
+entry to put its number in the Number box. Double-click an entry, or
+push Enter, to dial it: a data call (ATD) on the Modem page, a voice call
+on the Phone page. A change on one page shows on the other page and in
+the Call dialog.
+
 `calls.cpp` has the Call menu, as HyperTerminal has it:
 
-- Call opens the Call dialog. A session is a name and a number (or a SIP
-  address). `dmodem.ini` keeps the sessions in the `[sessions]` section
-  (`count`, `name1`, `number1` ...). Save adds or changes a session, and
-  Delete removes it. Call dials the number (ATD) and shows the Terminal
+- Call opens the Call dialog. A session is an entry of the phone book.
+  Save adds or changes a session, and Delete removes it. Call dials the number (ATD) and shows the Terminal
   page.
 - Wait for a Call sends ATS0=1: the modem answers at the first ring. The
   app sends ATS0=1 again each time the modem opens. When you clear the

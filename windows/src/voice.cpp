@@ -717,6 +717,7 @@ static void voice_command(HWND p, int id, int code)
 			return;
 		}
 		stop_sound();
+		app_dialling(n);
 		int tag = dmc_voice_dial(app.s, n);
 		if (tag > 0)
 			link_wait(tag, dialled, NULL);
@@ -958,6 +959,15 @@ static LRESULT CALLBACK voice_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 	return CallWindowProc(page_base, w, m, wp, lp);
 }
 
+/* The phone book's number to the Number box; dial makes the voice
+   call when Call is enabled. */
+static void voice_picked(const char *number, bool dial)
+{
+	SetDlgItemText(page, IDC_V_NUMBER, number);
+	if (dial && IsWindowEnabled(GetDlgItem(page, IDC_V_CALL)))
+		voice_command(page, IDC_V_CALL, BN_CLICKED);
+}
+
 HWND voice_page_new(HWND parent)
 {
 	page = page_new(parent, voice_command);
@@ -1018,6 +1028,7 @@ HWND voice_page_new(HWND parent)
 	insert_column(lv, 2, "Length", 60);
 	make_child("BUTTON", "P&lay", WS_TABSTOP, page, IDC_V_PLAY);
 	make_child("BUTTON", "&Delete", WS_TABSTOP, page, IDC_V_DELETE);
+	phonebook_new(page, IDC_V_PHONEBOOK, IDC_V_NUMBER, voice_picked);
 	load_greeting();
 	refresh_messages();
 	voice_configure();
@@ -1040,7 +1051,7 @@ void voice_page_layout(HWND p, int w, int h)
 	/* the call: the number, its buttons, the keypad at the right */
 	int kw = 34, kh = 24, pad = 3 * kw + 2 * 4;
 	int left = inner - pad - 36;
-	place(p, IDC_V_CALLBOX, x, y, inner, 156);
+	place(p, IDC_V_CALLBOX, x, y, inner, 144);
 	place(p, IDC_V_NUMLABEL, x + 12, y + 28, 56, 20);
 	place(p, IDC_V_NUMBER, x + 70, y + 24, left - 70 - bw - 6, bh);
 	place(p, IDC_V_CALL, x + left - bw, y + 24, bw, bh);
@@ -1053,7 +1064,7 @@ void voice_page_layout(HWND p, int w, int h)
 	for (int i = 0; i < 12; i++)
 		place(p, IDC_V_KEY + i, x + inner - pad - 12 + (i % 3) * (kw + 4),
 		      y + 20 + (i / 3) * (kh + 6), kw, kh);
-	y += 166;
+	y += 154;
 	/* the answering machine */
 	place(p, IDC_V_VMBOX, x, y, inner, 84);
 	place(p, IDC_V_VMON, x + 12, y + 24, 230, 20);
@@ -1066,12 +1077,14 @@ void voice_page_layout(HWND p, int w, int h)
 	place(p, IDC_V_CHOOSE, x + inner - 2 * (gb + 6) - 6, y + 52, gb, bh);
 	place(p, IDC_V_CLEARGREET, x + inner - (gb + 6) - 6, y + 52, gb, bh);
 	y += 94;
-	/* the messages, the rest */
+	/* the rest: the phone book at the left, the messages at the right */
 	int mh = h - y - m;
-	if (mh < 90)
-		mh = 90;
-	place(p, IDC_V_MSGBOX, x, y, inner, mh);
-	place(p, IDC_V_MESSAGES, x + 12, y + 22, inner - bw - 36, mh - 34);
-	place(p, IDC_V_PLAY, x + inner - bw - 12, y + 22, bw, bh);
-	place(p, IDC_V_DELETE, x + inner - bw - 12, y + 52, bw, bh);
+	if (mh < 120)
+		mh = 120;
+	int pw = (inner - m) * 45 / 100, mx = x + pw + m, mw = inner - pw - m;
+	place(p, IDC_V_PHONEBOOK, x, y, pw, mh);
+	place(p, IDC_V_MSGBOX, mx, y, mw, mh);
+	place(p, IDC_V_MESSAGES, mx + 12, y + 22, mw - bw - 36, mh - 34);
+	place(p, IDC_V_PLAY, mx + mw - bw - 12, y + 22, bw, bh);
+	place(p, IDC_V_DELETE, mx + mw - bw - 12, y + 52, bw, bh);
 }

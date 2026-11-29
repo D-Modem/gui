@@ -21,6 +21,7 @@ When `main` has no new commits, the release does not change.
 | macOS, x86_64 (Intel Mac) | [`dmodem-win32-macos-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos-x86_64.tar.gz) | The app on macOS, with the built-in modem. |
 | Mac OS X 10.4 and later, PowerPC and Intel | [`dmodem-win32-macosx10.4.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macosx10.4.tar.gz) | The app with the built-in modem. One program for PowerPC (G3, G4, G5) and Intel (i386). It is not tested on a Mac yet. |
 | Mac OS 9, PowerPC | [`dmodem-win32-macos9.bin`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos9.bin) | The app with the built-in modem, in MacBinary format. It is not tested on a Mac yet. |
+| Haiku R1/beta6 and later, x86_64 | [`dmodem-win32-haiku-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-haiku-x86_64.tar.gz) | The app on Haiku, with the built-in modem. It needs libusb. |
 | All | [`SHA256SUMS`](https://github.com/D-Modem/gui/releases/download/nightly/SHA256SUMS) | The SHA-256 of each file. |
 
 If a file is not in the release, the newest build did not make it. The
@@ -74,6 +75,15 @@ The result for the file must be `OK`.
 2. Download `dmodem-win32-linux-x86_64.tar.gz`.
 3. Extract the file. Type `tar -xzf dmodem-win32-linux-x86_64.tar.gz`.
 4. Start the app. Type `./dmodem-win32`.
+
+## Install on Haiku
+
+1. Install libusb. In a Terminal, type `pkgman install libusb`.
+2. Download `dmodem-win32-haiku-x86_64.tar.gz`.
+3. Extract the file. Type `tar -xzf dmodem-win32-haiku-x86_64.tar.gz`.
+4. Start the app. Type `./dmodem-win32`.
+
+For more information, refer to [The app on Haiku](haiku.md).
 
 ## Build the app
 

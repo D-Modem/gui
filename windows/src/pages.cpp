@@ -117,6 +117,7 @@ static void modem_command(HWND page, int id, int code)
 		}
 		_snprintf(cmd, sizeof(cmd), "ATD%s", n);
 		cmd[sizeof(cmd) - 1] = '\0';
+		app_dialling(n);
 		link_command(cmd, 0, dialled, NULL);
 		break;
 	}
@@ -134,6 +135,15 @@ static void modem_command(HWND page, int id, int code)
 		SendMessage(app.main, WM_COMMAND, IDM_LINE, 0);
 		break;
 	}
+}
+
+/* The phone book's number to the Number box; dial dials it when the
+   modem is idle. */
+static void modem_picked(const char *number, bool dial)
+{
+	SetDlgItemText(modem, IDC_NUMBER, number);
+	if (dial && dmc_state(app.s) == DMC_IDLE)
+		modem_command(modem, IDC_DIAL, BN_CLICKED);
 }
 
 HWND modem_page_new(HWND parent)
@@ -156,6 +166,7 @@ HWND modem_page_new(HWND parent)
 	make_child("BUTTON", "&Start", WS_TABSTOP, modem, IDC_RUN);
 	make_child("BUTTON", "&Line Settings...", WS_TABSTOP, modem,
 		   IDC_LINEBTN);
+	phonebook_new(modem, IDC_PHONEBOOK, IDC_NUMBER, modem_picked);
 	return modem;
 }
 
@@ -166,7 +177,6 @@ static void place(HWND page, int id, int x, int y, int w, int h)
 
 void modem_page_layout(HWND page, int w, int h)
 {
-	(void)h;
 	int m = 12, bw = 90, bh = 24, x = m, y = m;
 	int inner = w - 2 * m;
 	if (inner > 560)
@@ -187,6 +197,12 @@ void modem_page_layout(HWND page, int w, int h)
 	place(page, IDC_DEVICE, x + 12, y + 48, inner - bw - 36, 20);
 	place(page, IDC_RUN, x + inner - bw - 12, y + 22, bw, bh);
 	place(page, IDC_LINEBTN, x + inner - 130 - 12, y + 66, 130, bh);
+	y += 116;
+	/* the phone book, the rest */
+	int ph = h - y - m;
+	if (ph < 120)
+		ph = 120;
+	place(page, IDC_PHONEBOOK, x, y, inner, ph);
 }
 
 /*

@@ -17,6 +17,7 @@ nav:
   - Features: features.md
   - The built-in modem: embedded-modem.md
   - Building: building.md
+  - The app on Haiku: haiku.md
   - Design: design.md
   - "libdmodemctl API": https://github.com/D-Modem/gui/blob/main/core/include/dmodemctl.h
   - Documentation style: STYLE.md

@@ -2,13 +2,27 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 D-Modem Authors
  *
- * app.rc - the Windows app's icon, menu and dialogs (MS Shell Dlg: MS
+ * app.rc - the Windows app's icon, splash logo, menu and dialogs (MS Shell Dlg: MS
  *          Sans Serif on Windows 9x, Tahoma or Segoe UI later)
  */
 #include <windows.h>
 #include "../src/resource.h"
 
 IDI_APP ICON "dmodem.ico"
+
+/* the icons of the notification area (tray.cpp, tools/tray_icons.py) */
+IDI_TRAY_DIAL0 ICON "tray-dial-0.ico"
+IDI_TRAY_DIAL1 ICON "tray-dial-1.ico"
+IDI_TRAY_DIAL2 ICON "tray-dial-2.ico"
+IDI_TRAY_NET00 ICON "tray-net-00.ico"
+IDI_TRAY_NET01 ICON "tray-net-01.ico"
+IDI_TRAY_NET10 ICON "tray-net-10.ico"
+IDI_TRAY_NET11 ICON "tray-net-11.ico"
+IDI_TRAY_FAIL ICON "tray-fail.ico"
+
+/* the logo of the start-up splash, on black and on white (splash.cpp) */
+IDB_SPLASH_K BITMAP "splash-k.bmp"
+IDB_SPLASH_W BITMAP "splash-w.bmp"
 
 /* visual styles from Windows XP on (Windows 9x ignores it) */
 1 24 "app.manifest"
@@ -230,6 +244,21 @@ BEGIN
     PUSHBUTTON      "&Delete", IDC_C_DELETE, 62, 68, 50, 14
     DEFPUSHBUTTON   "&Call", IDOK, 128, 68, 50, 14
     PUSHBUTTON      "Cancel", IDCANCEL, 182, 68, 50, 14
+END
+
+/* an entry of the phone book (phonebook.cpp): New and Edit */
+IDD_PHONEBOOK DIALOG 0, 0, 220, 76
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Entry"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "&Name:", -1, 8, 10, 54, 8
+    EDITTEXT        IDC_P_NAME, 64, 8, 148, 12, ES_AUTOHSCROLL
+    LTEXT           "&Phone number:", -1, 8, 28, 54, 8
+    EDITTEXT        IDC_P_NUMBER, 64, 26, 148, 12, ES_AUTOHSCROLL
+    LTEXT           "A number, or a SIP address (sip:user@host).", -1, 64, 41, 148, 8
+    DEFPUSHBUTTON   "OK", IDOK, 108, 56, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 162, 56, 50, 14
 END
 
 /* the Modem menu's Terminal Settings, as HyperTerminal has them, for the
