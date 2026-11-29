@@ -97,6 +97,14 @@ struct Config {
 	int voicemail, vm_rings, vm_max;
 };
 
+/* the version of the app, for the splash and About */
+#define DMODEM_GUI_VERSION "1.0.0"
+
+/* the start-up splash (splash.cpp): false when the command line has
+   -nosplash; show the splash and return when it closes */
+bool splash_wanted(const char *cmd);
+void splash_show(HINSTANCE inst);
+
 /* where the app keeps its files: %APPDATA%\D-Modem, or beside the
    app */
 void app_data_dir(char *out, int n);

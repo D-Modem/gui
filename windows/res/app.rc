@@ -2,13 +2,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 D-Modem Authors
  *
- * app.rc - the Windows app's icon, menu and dialogs (MS Shell Dlg: MS
+ * app.rc - the Windows app's icon, splash logo, menu and dialogs (MS Shell Dlg: MS
  *          Sans Serif on Windows 9x, Tahoma or Segoe UI later)
  */
 #include <windows.h>
 #include "../src/resource.h"
 
 IDI_APP ICON "dmodem.ico"
+
+/* the logo of the start-up splash (splash.cpp) */
+IDB_SPLASH BITMAP "splash.bmp"
 
 /* visual styles from Windows XP on (Windows 9x ignores it) */
 1 24 "app.manifest"
