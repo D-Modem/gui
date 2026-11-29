@@ -5,11 +5,13 @@
  * tray.cpp - the icon of the app in the notification area (the tray).
  *            The icon shows the call stage:
  *              - No call: the app icon (the D-Modem logo).
- *              - A call starts (dialling, ringing, answering): a CRT
- *                monitor with signal arcs, in an animation.
- *              - A call is connected: two CRT monitors. The back
- *                monitor lights when data goes out. The front monitor
- *                lights when data comes in.
+ *              - A call starts (dialling, ringing, answering): a
+ *                computer with signal arcs, in an animation.
+ *              - A call is connected: two computers. The back computer
+ *                lights when data goes out. The front computer lights
+ *                when data comes in.
+ *              - A call failed (BUSY, NO CARRIER): the two computers
+ *                and a red disc with a cross, for FAIL_MS.
  *            The tip of the icon is the text of the status bar. A click
  *            on the icon shows the main window.
  *
@@ -29,6 +31,8 @@
    the animation (ms) */
 #define LIT_MS 150
 #define FRAME_MS 400
+/* how long the icon of a failed call shows (ms) */
+#define FAIL_MS 5000
 
 enum { TRAY_NONE, TRAY_IDLE, TRAY_DIAL, TRAY_NET };
 
@@ -39,6 +43,8 @@ static int frame;
 static DWORD frame_at;
 static unsigned long tx_seen, rx_seen;
 static DWORD tx_until, rx_until;
+/* when the icon of a failed call stops (GetTickCount), 0 for none */
+static DWORD fail_until;
 /* the icon and the tip that the tray shows now */
 static int shown_icon = -1;
 static char tip[64];
@@ -46,13 +52,14 @@ static UINT taskbar_created;
 
 /* Gets the icon resource for the icon number n: 0 is the app icon, 1 to
    3 are the frames of a call that starts, 4 to 7 are a connected call
-   (4 + 2 * data out + data in). */
+   (4 + 2 * data out + data in), 8 is a failed call. */
 static HICON icon_of(int n)
 {
-	static HICON icons[8];
-	static const int ids[8] = {
+	static HICON icons[9];
+	static const int ids[9] = {
 		IDI_APP, IDI_TRAY_DIAL0, IDI_TRAY_DIAL1, IDI_TRAY_DIAL2,
-		IDI_TRAY_NET00, IDI_TRAY_NET01, IDI_TRAY_NET10, IDI_TRAY_NET11
+		IDI_TRAY_NET00, IDI_TRAY_NET01, IDI_TRAY_NET10, IDI_TRAY_NET11,
+		IDI_TRAY_FAIL
 	};
 	if (!icons[n])
 		icons[n] = (HICON)LoadImage(app.inst, MAKEINTRESOURCE(ids[n]),
@@ -104,6 +111,9 @@ static int icon_now()
 		return 4 + (t ? 2 : 0) + (r ? 1 : 0);
 	}
 	}
+	if (fail_until && (int)(fail_until - now) > 0)
+		return 8;
+	fail_until = 0;
 	return 0;
 }
 
@@ -163,12 +173,23 @@ void tray_state(int st, const char *text)
 	show(changed);
 }
 
-/* Moves the animation on and lights the computers for the data flow.
+/* Moves the animation on, lights the computers for the data flow, and
+   ends the icon of a failed call.
    The main window's timer calls it. */
 void tray_tick()
 {
-	if (kind == TRAY_DIAL || kind == TRAY_NET)
+	if (kind == TRAY_DIAL || kind == TRAY_NET || fail_until)
 		show(false);
+}
+
+/* Shows the icon of a failed call for FAIL_MS. The main window calls it
+   for a result such as BUSY or NO CARRIER. */
+void tray_failed()
+{
+	fail_until = GetTickCount() + FAIL_MS;
+	if (!fail_until)
+		fail_until = 1;
+	show(false);
 }
 
 /* Handles a message of the main window for the icon: a click shows the
@@ -211,6 +232,7 @@ void tray_remove()
 void tray_init(HWND w) { (void)w; }
 void tray_state(int st, const char *text) { (void)st; (void)text; }
 void tray_tick() {}
+void tray_failed() {}
 bool tray_message(UINT m, WPARAM wp, LPARAM lp)
 {
 	(void)m; (void)wp; (void)lp;

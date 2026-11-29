@@ -20,6 +20,7 @@
 #define IDI_TRAY_NET01  114
 #define IDI_TRAY_NET10  115
 #define IDI_TRAY_NET11  116
+#define IDI_TRAY_FAIL   117     /* a call failed */
 
 #define IDM_LINE        200
 #define IDM_START       201

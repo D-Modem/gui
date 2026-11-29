@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Makes the icons of the notification area (the tray), as pixel art of
-CRT monitors:
+"""Makes the icons of the notification area (the tray), as pixel art in
+the 16-colour VGA palette. A computer is a CRT monitor on a desktop
+case:
 
-  windows/res/tray-net-TR.ico  a call is connected: two monitors, the
+  windows/res/tray-net-TR.ico  a call is connected: two computers, the
                                back one lights when data goes out (T=1)
                                and the front one lights when data comes
                                in (R=1)
   windows/res/tray-dial-N.ico  a call starts (dialling, ringing,
-                               answering): a monitor with signal arcs,
+                               answering): a computer with signal arcs,
                                N (0 to 2) is the frame of the animation
 
 Each icon has 16 and 32 pixels (32 is the 16 pixel art at 2x), in 256
@@ -24,86 +25,114 @@ from icons import dib_8, dib_32
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 RES = os.path.join(ROOT, 'windows', 'res')
 
+# the colours of the 16-colour VGA palette, as Windows 9x shows icons
 INK = (0, 0, 0, 255)
+SHADE = (128, 128, 128, 255)
 FACE = (192, 192, 192, 255)
 LIGHT = (255, 255, 255, 255)
-SHADE = (128, 128, 128, 255)
-SCREEN_OFF = (0, 64, 64, 255)
-SCREEN_ON = (0, 255, 0, 255)
-GLARE_ON = (192, 255, 192, 255)
-AMBER = (255, 192, 0, 255)
-GLARE_AMBER = (255, 240, 160, 255)
+DARK_GREEN = (0, 128, 0, 255)
+GREEN = (0, 255, 0, 255)
+NAVY = (0, 0, 128, 255)
+OLIVE = (128, 128, 0, 255)
+YELLOW = (255, 255, 0, 255)
+RED = (255, 0, 0, 255)
+MAROON = (128, 0, 0, 255)
 
-
-def rect(img, x0, y0, x1, y1, c):
-    """Fills the rectangle from (x0, y0) to (x1, y1), inclusive."""
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            img.putpixel((x, y), c)
-
-
-# A CRT monitor of 10 x 11 pixels, seen from the front and a little from
-# the side: the deep case of the tube goes back at the top and the right.
-# K ink, L light edge, F face, S shade, D case, C screen, . clear.
-CRT = [
-    '..KKKKKK..',
-    '.KDDDDDDK.',
-    'KKKKKKKKDK',
-    'KLLLLLLSDK',
-    'KLFCCCFSDK',
-    'KLCCCCCSDK',
-    'KLCCCCCSDK',
-    'KLFCCCFSK.',
-    'KKKKKKKKK.',
-    '..KSSSK...',
-    '.KKKKKKK..',
+# A computer of 9 x 10 pixels: a CRT monitor on a desktop case with a
+# power light. K ink, S shade, F face, W light, C screen, P power light,
+# . clear.
+UNIT = [
+    '.SSSSSSS.',
+    'SFFFFFFFK',
+    'SFCCCCCFK',
+    'SFCCCCCFK',
+    'SFCCCCCFK',
+    'SFFFFFFFK',
+    '.KKKKKKK.',
+    'WWWWWWWWS',
+    'FPFFFFFFK',
+    'KKKKKKKKK',
 ]
-CASE = (160, 160, 160, 255)
 
 
-def computer(img, x, y, screen, glare=None):
-    """Draws a CRT monitor (CRT) with its top left corner at (x, y). The
-    screen has the colour screen, and a glare pixel at its top left
-    when glare is set. The corners of the screen are rounded."""
-    colours = {'K': INK, 'L': LIGHT, 'F': FACE, 'S': SHADE, 'D': CASE,
-               'C': screen}
-    for dy, row in enumerate(CRT):
+def computer(img, x, y, dark, lit=None):
+    """Draws a computer (UNIT) with its top left corner at (x, y). The
+    screen has the colour dark. When lit is set, the screen is a
+    checkerboard of lit and dark, as a screen that shows data."""
+    colours = {'K': INK, 'S': SHADE, 'F': FACE, 'W': LIGHT,
+               'P': GREEN}
+    for dy, row in enumerate(UNIT):
         for dx, ch in enumerate(row):
-            if ch in colours:
-                img.putpixel((x + dx, y + dy), colours[ch])
-    if glare:
-        img.putpixel((x + 3, y + 5), glare)
+            c = colours.get(ch)
+            if ch == 'C':
+                c = lit if lit and (dx + dy) % 2 == 0 else dark
+            if c:
+                img.putpixel((x + dx, y + dy), c)
+
+
+def cable(img):
+    """Draws the cable from the back computer to the front computer."""
+    for p in [(9, 2), (10, 2), (11, 2), (12, 2), (12, 3), (12, 4),
+              (12, 5)]:
+        img.putpixel(p, NAVY)
 
 
 def net(tx, rx):
     """Draws the icon of a connected call: the back computer lit for
     data out (tx), the front computer lit for data in (rx)."""
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    computer(img, 0, 0, SCREEN_ON if tx else SCREEN_OFF,
-             GLARE_ON if tx else None)
-    computer(img, 6, 5, SCREEN_ON if rx else SCREEN_OFF,
-             GLARE_ON if rx else None)
+    cable(img)
+    computer(img, 0, 0, DARK_GREEN, GREEN if tx else None)
+    computer(img, 7, 6, DARK_GREEN, GREEN if rx else None)
     return img
 
 
 # the pixels of the three signal arcs, from the nearest
 ARCS = [
-    [(11, 6), (12, 7), (12, 8), (11, 9)],
-    [(12, 4), (13, 5), (14, 6), (14, 7), (14, 8), (14, 9), (13, 10),
-     (12, 11)],
-    [(13, 2), (14, 3), (15, 4), (15, 5), (15, 6), (15, 7), (15, 8),
-     (15, 9), (15, 10), (15, 11), (14, 12), (13, 13)],
+    [(10, 5), (11, 6), (11, 7), (10, 8)],
+    [(11, 3), (12, 4), (13, 5), (13, 6), (13, 7), (13, 8), (12, 9),
+     (11, 10)],
+    [(12, 1), (13, 2), (14, 3), (15, 4), (15, 5), (15, 6), (15, 7),
+     (15, 8), (15, 9), (14, 10), (13, 11), (12, 12)],
 ]
 
 
 def dial(frame):
-    """Draws the icon of a call that starts: a computer with an amber
+    """Draws the icon of a call that starts: a computer with a yellow
     screen, and frame + 1 signal arcs."""
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    computer(img, 0, 2, AMBER, GLARE_AMBER)
+    computer(img, 0, 3, OLIVE, YELLOW)
     for arc in ARCS[:frame + 1]:
         for p in arc:
-            img.putpixel(p, AMBER)
+            img.putpixel(p, YELLOW)
+    return img
+
+
+# a red disc of 7 x 7 pixels with a white cross: R red, M maroon edge,
+# W white
+FAIL = [
+    '.MRRRM.',
+    'MRRRRRM',
+    'RRWRWRR',
+    'RRRWRRR',
+    'RRWRWRR',
+    'MRRRRRM',
+    '.MRRRM.',
+]
+
+
+def fail():
+    """Draws the icon of a call that failed (BUSY, NO CARRIER): the two
+    computers with dark screens, and a red disc with a cross."""
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    cable(img)
+    computer(img, 0, 0, DARK_GREEN)
+    computer(img, 7, 6, DARK_GREEN)
+    colours = {'R': RED, 'M': MAROON, 'W': LIGHT}
+    for dy, row in enumerate(FAIL):
+        for dx, ch in enumerate(row):
+            if ch in colours:
+                img.putpixel((9 + dx, 9 + dy), colours[ch])
     return img
 
 
@@ -131,3 +160,4 @@ if __name__ == '__main__':
             ico(os.path.join(RES, f'tray-net-{tx}{rx}.ico'), net(tx, rx))
     for frame in range(3):
         ico(os.path.join(RES, f'tray-dial-{frame}.ico'), dial(frame))
+    ico(os.path.join(RES, 'tray-fail.ico'), fail())

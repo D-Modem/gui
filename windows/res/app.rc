@@ -18,6 +18,7 @@ IDI_TRAY_NET00 ICON "tray-net-00.ico"
 IDI_TRAY_NET01 ICON "tray-net-01.ico"
 IDI_TRAY_NET10 ICON "tray-net-10.ico"
 IDI_TRAY_NET11 ICON "tray-net-11.ico"
+IDI_TRAY_FAIL ICON "tray-fail.ico"
 
 /* the logo of the start-up splash, on black and on white (splash.cpp) */
 IDB_SPLASH_K BITMAP "splash-k.bmp"

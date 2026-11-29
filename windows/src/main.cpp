@@ -357,6 +357,8 @@ void app_event(const dmc_event *ev)
 		} else if (ev->result[0] && strncmp(ev->result, "CONNECT", 7)) {
 			/* (not CONNECT: the stage shows the rate) */
 			app_message(ev->result);
+			if (!ev->ok)
+				tray_failed();
 		}
 		break;
 	case DMC_EV_CALLER:

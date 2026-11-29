@@ -370,6 +370,8 @@ void tray_init(HWND w);
 /* the icon for the modem state, and its tip (ANSI) */
 void tray_state(int st, const char *text);
 void tray_tick();
+/* the icon of a failed call (BUSY, NO CARRIER), for a short time */
+void tray_failed();
 /* true when the main window's message was for the icon */
 bool tray_message(UINT m, WPARAM wp, LPARAM lp);
 void tray_remove();
