@@ -43,6 +43,9 @@ static char proc_line[1024];
 static int proc_n;
 static char port_out[8192];             /* what the DTE has yet to take */
 static int port_out_n;
+/* the counts of bytes that went to the modem and came from it, for the
+   icon in the notification area (tray.cpp) */
+static unsigned long tx_bytes, rx_bytes;
 static int connect_tries;
 #ifdef DMODEM_GUI_EMBED
 static dmodem_embed *embed;             /* the modem built in */
@@ -661,8 +664,10 @@ static void port_read()
 	char buf[4096];
 	if (com != INVALID_HANDLE_VALUE) {
 		DWORD n = 0;
-		while (ReadFile(com, buf, sizeof(buf), &n, NULL) && n > 0)
+		while (ReadFile(com, buf, sizeof(buf), &n, NULL) && n > 0) {
+			rx_bytes += n;
 			dmc_feed(app.s, buf, (int)n);
+		}
 	}
 }
 
@@ -698,8 +703,10 @@ void link_socket(WPARAM w, LPARAM l)
 	} else if (ev == FD_READ) {
 		char buf[4096];
 		int n = recv(sock, buf, sizeof(buf), 0);
-		if (n > 0)
+		if (n > 0) {
+			rx_bytes += (unsigned long)n;
 			dmc_feed(app.s, buf, n);
+		}
 		link_pump();
 	} else if (ev == FD_WRITE) {
 		port_write();
@@ -708,6 +715,14 @@ void link_socket(WPARAM w, LPARAM l)
 		close_port();
 		app_state();
 	}
+}
+
+/* Gets the counts of bytes that went to the modem (tx) and came from it
+   (rx) since the app started. */
+void link_traffic(unsigned long *tx, unsigned long *rx)
+{
+	*tx = tx_bytes;
+	*rx = rx_bytes;
 }
 
 void link_pump()
@@ -727,6 +742,7 @@ void link_pump()
 			room = (int)sizeof(buf);
 		if (room <= 0 || (n = dmc_output(app.s, buf, room)) <= 0)
 			break;
+		tx_bytes += (unsigned long)n;
 		memcpy(port_out + port_out_n, buf, n);
 		port_out_n += n;
 		port_write();

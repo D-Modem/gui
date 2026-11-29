@@ -23,6 +23,46 @@ test (`core/test`, which CI runs with ASan and UBSan).
 | `dmc_net` | Telnet (option negotiation, terminal type, window size) and rlogin (the handshake, and the window size on the urgent request of the server), for the Remote page |
 | `dmc_daemon_*` | It reads the text that dmodemd prints when it starts: the device that it made, or its error |
 
+## The start-up splash
+
+`windows/src/splash.cpp` shows the splash. `WinMain` makes the main window
+first, but it does not show it. Then it shows the splash. When the splash
+closes, `WinMain` shows the main window. Thus the main window is ready when
+the splash closes.
+
+- The splash is a `WS_POPUP` window, 480 x 280 pixels, at the center of
+  the screen. It stays on top of the other windows. It has the raised 3D
+  edge of a Windows 95 window.
+- The splash uses the colors of the user's scheme, as the rest of the app
+  does: the button face color (`COLOR_BTNFACE`) for the background, and
+  the button text color (`COLOR_BTNTEXT`) for the text.
+- The logo has the mark of D-Modem/brand, the word "D-Modem" in Source
+  Code Pro ExtraBold Italic, and a rainbow pencil line under the word. The
+  logo is in two bitmaps, 400 x 120 pixels, 24-bit: the logo on black
+  (`windows/res/splash-k.bmp`, `IDB_SPLASH_K`) and the logo on white
+  (`windows/res/splash-w.bmp`, `IDB_SPLASH_W`). When the splash opens,
+  the app mixes the two bitmaps with the button face color. For each
+  channel of each pixel, the result is `k + (w - k) * face / 255`. Thus
+  the logo has a transparent background on each color scheme. The app
+  does not use an alpha blend function, so this works on Windows 95 and
+  on each target of clang-retro MFC.
+- The app draws the text at run time: `DMODEM_GUI_VERSION` (`app.h`),
+  the date of the build (`__DATE__`) and the copyright. The font is the
+  dialog font of the system. The version line is bold.
+- A 15 ms timer moves the logo and the text from the right edge to their
+  positions in 1.5 s, with an ease-out curve. The app draws each frame in
+  a memory bitmap first, and then copies the frame to the window. Thus
+  the motion does not flicker.
+- The splash closes at 4 s, or when the user clicks it or pushes a key.
+- `-nosplash` (or `/nosplash`) on the command line stops the splash. The
+  app reads the full command line (`GetCommandLineA`), because the
+  picolibc start-up code does not give the command line to `WinMain`.
+
+To make the two bitmaps again after a change to `assets/splash.svg`,
+install Source Code Pro (ExtraBold Italic), then do these commands:
+
+    node tools/splash.js && python3 tools/splash.py
+
 ## Where the settings come from
 
 The core of dmodemd has one settings model (`Config::model`). This model
@@ -186,7 +226,35 @@ modem's. `dmodem.ini` keeps the settings in `[terminal]` (the modem) and
   is empty, Telnet sends the name of the terminal type.
 - `exit_on_disconnect` (modem only): the app closes when a call ends.
 
-The status bar shows the connect timer during a call ("Online 0:01:05").
+The status bar has two parts:
+
+- The left part shows the call stage. When there is no call, it shows
+  "Ready", or "Not ready" and the reason. The reason comes from the
+  connection path of the Settings page (for example, "Not ready: SIP (no
+  account set up)"). During a call, it shows "Dialling 5551234",
+  "Ringing: 5551234 NAME (ring 2)", "Answering", "Connected at 50666 bps
+  V92/LAPM/V44", "Hanging up" or "Voice call". A message (for example,
+  "BUSY" or "NO CARRIER") replaces the stage for 5 seconds.
+- The right part shows the timer of the stage ("0:01:05"). The timer
+  starts when the modem dials or answers. It starts again from zero when
+  the call connects.
+
+The app puts an icon in the notification area (`tray.cpp`). The icons
+are pixel art in the 16-colour VGA palette. A computer in an icon is a
+CRT monitor on a desktop case.
+
+- When there is no call, the icon is the app icon.
+- When a call starts (dialling, ringing or answering), the icon is a
+  computer with signal arcs, in an animation.
+- When a call is connected, the icon is two computers and a cable. The
+  screen of the back computer lights when data goes out. The screen of
+  the front computer lights when data comes in.
+- When a call fails (for example, BUSY or NO CARRIER), the icon is the
+  two computers and a red disc with a cross, for 5 seconds.
+
+The tip of the icon shows the call stage. Click the icon to show the main
+window. `tools/tray_icons.py` makes the icon files
+(`windows/res/tray-*.ico`). The winport build has no notification area.
 Send Break (Call menu, or Ctrl+Break in a terminal) sends a break. On a
 COM port, the app holds the line at space for 250 ms (`SetCommBreak`). On
 Telnet, the app sends IAC BRK (`dmc_net_break`). TCP to dmodemd, rlogin

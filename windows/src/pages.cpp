@@ -117,6 +117,7 @@ static void modem_command(HWND page, int id, int code)
 		}
 		_snprintf(cmd, sizeof(cmd), "ATD%s", n);
 		cmd[sizeof(cmd) - 1] = '\0';
+		app_dialling(n);
 		link_command(cmd, 0, dialled, NULL);
 		break;
 	}
