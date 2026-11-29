@@ -59,14 +59,17 @@ UNIT = [
 def computer(img, x, y, dark, lit=None):
     """Draws a computer (UNIT) with its top left corner at (x, y). The
     screen has the colour dark. When lit is set, the screen is a
-    checkerboard of lit and dark, as a screen that shows data."""
+    checkerboard of lit and white, as a screen that shows data."""
     colours = {'K': INK, 'S': SHADE, 'F': FACE, 'W': LIGHT,
                'P': GREEN}
     for dy, row in enumerate(UNIT):
         for dx, ch in enumerate(row):
             c = colours.get(ch)
             if ch == 'C':
-                c = lit if lit and (dx + dy) % 2 == 0 else dark
+                if lit:
+                    c = lit if (dx + dy) % 2 == 0 else LIGHT
+                else:
+                    c = dark
             if c:
                 img.putpixel((x + dx, y + dy), c)
 
