@@ -67,9 +67,14 @@ Mac OS X 10.0-10.5 port of clang-retro MFC and the toolchain file
   `llvm-prebuilt` release). The clang of the clang-dos package can be too
   old: it must have emulated TLS for Mac OS X 10.4.
 - The `macosx10.4` sysroot of [clang-retro/dos-sdk](https://github.com/clang-retro/dos-sdk):
-  `sh packaging/get-toolchain.sh -s macosx10.4 DIR`. It has libc++ and
-  the builtins, and the script also gets Apple's `MacOSX10.4u.sdk`.
-  Apple's license applies to the SDK.
+  `sh packaging/get-toolchain.sh -s macosx10.4 DIR`. It has libc++, the
+  builtins and `MacOSX10.4.sdk`, the 10.4 SDK of
+  [clang-retro/macosx-sdk](https://github.com/clang-retro/macosx-sdk).
+  No file from Apple is in it.
+- Optional: a newer 10.4 SDK from a macosx-sdk checkout. Run
+  `OUT=DIR sh build-sysroot.sh 10.4` in macosx-sdk, then set
+  `MACOSX_LEGACY_SDK=DIR/macosx10.4`. CI does this, so that it uses the
+  latest headers of macosx-sdk.
 - Apple's `ld64` and `ar` for PowerPC: `PREFIX=DIR sh scripts/build-cctools-ppc.sh`
   in dos-sdk. This `ld64` also links for i386.
 
