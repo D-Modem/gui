@@ -103,7 +103,6 @@ add_custom_command(OUTPUT "${APP_RES_CPP}"
           ${Python3_EXECUTABLE} "${CLANG_RETRO_MFC}/port/tools/res2cpp.py"
           -I "${_win}/src" -I "${_win}/res" "${_win}/res/app.rc" -o "${APP_RES_CPP}"
   DEPENDS "${_win}/res/app.rc" "${_win}/res/app.manifest" "${_win}/res/dmodem.ico"
-          "${_win}/res/splash-k.bmp" "${_win}/res/splash-w.bmp"
           "${_win}/src/resource.h"
   COMMENT "Converting app.rc to C++"
   VERBATIM)
@@ -138,11 +137,12 @@ elseif(HAIKU)
   # (the USB devices for Look for a modem, from the USB Kit:
   # windows/src/ports_haiku.cpp, with Haiku's headers only)
   target_sources(dmodem-win32 PRIVATE "${_win}/src/ports_haiku.cpp")
-  # (libbe: the Interface Kit; libdevice: the USB Kit; libmedia: the
-  # sound of the layer (BSoundPlayer, BMediaRecorder); libtranslation:
-  # the images of the layer; libnetwork: the sockets; libbsd:
-  # dl_iterate_phdr. libroot has the rest, dlopen and the threads too.)
-  target_link_libraries(dmodem-win32 PRIVATE be device media translation network bsd)
+  # (libbe: the Interface Kit; libmedia: the Media Kit, for the sound of
+  # clang-retro MFC (port/src/audio_haiku.cpp); libtranslation: the
+  # Translation Kit, for its images; libdevice: the USB Kit; libnetwork:
+  # the sockets; libbsd: dl_iterate_phdr. libroot has the rest, dlopen
+  # and the threads too.)
+  target_link_libraries(dmodem-win32 PRIVATE be media translation device network bsd)
 else()
   target_link_libraries(dmodem-win32 PRIVATE dl pthread)
 endif()
