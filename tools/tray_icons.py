@@ -39,15 +39,16 @@ RED = (255, 0, 0, 255)
 MAROON = (128, 0, 0, 255)
 
 # A computer of 9 x 11 pixels: a CRT monitor on a desktop case with a
-# power light. The screen is 5 x 4 pixels (about 4:3). K ink, S shade, F face, W light, C screen, P power light,
+# power light. The screen is 4 x 3 pixels (4:3), sunk in the bezel: its
+# top and left inner edges are black. K ink, S shade, F face, W light, C screen, P power light,
 # . clear.
 UNIT = [
     '.SSSSSSS.',
     'SFFFFFFFK',
-    'SFCCCCCFK',
-    'SFCCCCCFK',
-    'SFCCCCCFK',
-    'SFCCCCCFK',
+    'SFKKKKKFK',
+    'SFKCCCCFK',
+    'SFKCCCCFK',
+    'SFKCCCCFK',
     'SFFFFFFFK',
     '.KKKKKKK.',
     'WWWWWWWWS',
