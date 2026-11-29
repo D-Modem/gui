@@ -38,12 +38,13 @@ YELLOW = (255, 255, 0, 255)
 RED = (255, 0, 0, 255)
 MAROON = (128, 0, 0, 255)
 
-# A computer of 9 x 10 pixels: a CRT monitor on a desktop case with a
-# power light. K ink, S shade, F face, W light, C screen, P power light,
+# A computer of 9 x 11 pixels: a CRT monitor on a desktop case with a
+# power light. The screen is 5 x 4 pixels (about 4:3). K ink, S shade, F face, W light, C screen, P power light,
 # . clear.
 UNIT = [
     '.SSSSSSS.',
     'SFFFFFFFK',
+    'SFCCCCCFK',
     'SFCCCCCFK',
     'SFCCCCCFK',
     'SFCCCCCFK',
@@ -72,8 +73,7 @@ def computer(img, x, y, dark, lit=None):
 
 def cable(img):
     """Draws the cable from the back computer to the front computer."""
-    for p in [(9, 2), (10, 2), (11, 2), (12, 2), (12, 3), (12, 4),
-              (12, 5)]:
+    for p in [(9, 2), (10, 2), (11, 2), (12, 2), (12, 3), (12, 4)]:
         img.putpixel(p, NAVY)
 
 
@@ -83,17 +83,17 @@ def net(tx, rx):
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
     cable(img)
     computer(img, 0, 0, DARK_GREEN, GREEN if tx else None)
-    computer(img, 7, 6, DARK_GREEN, GREEN if rx else None)
+    computer(img, 7, 5, DARK_GREEN, GREEN if rx else None)
     return img
 
 
 # the pixels of the three signal arcs, from the nearest
 ARCS = [
-    [(10, 5), (11, 6), (11, 7), (10, 8)],
-    [(11, 3), (12, 4), (13, 5), (13, 6), (13, 7), (13, 8), (12, 9),
-     (11, 10)],
-    [(12, 1), (13, 2), (14, 3), (15, 4), (15, 5), (15, 6), (15, 7),
-     (15, 8), (15, 9), (14, 10), (13, 11), (12, 12)],
+    [(10, 4), (11, 5), (11, 6), (10, 7)],
+    [(11, 2), (12, 3), (13, 4), (13, 5), (13, 6), (13, 7), (12, 8),
+     (11, 9)],
+    [(12, 0), (13, 1), (14, 2), (15, 3), (15, 4), (15, 5), (15, 6),
+     (15, 7), (15, 8), (14, 9), (13, 10), (12, 11)],
 ]
 
 
@@ -101,7 +101,7 @@ def dial(frame):
     """Draws the icon of a call that starts: a computer with a yellow
     screen, and frame + 1 signal arcs."""
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    computer(img, 0, 3, OLIVE, YELLOW)
+    computer(img, 0, 2, OLIVE, YELLOW)
     for arc in ARCS[:frame + 1]:
         for p in arc:
             img.putpixel(p, YELLOW)
@@ -127,7 +127,7 @@ def fail():
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
     cable(img)
     computer(img, 0, 0, DARK_GREEN)
-    computer(img, 7, 6, DARK_GREEN)
+    computer(img, 7, 5, DARK_GREEN)
     colours = {'R': RED, 'M': MAROON, 'W': LIGHT}
     for dy, row in enumerate(FAIL):
         for dx, ch in enumerate(row):
