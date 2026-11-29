@@ -138,10 +138,11 @@ elseif(HAIKU)
   # (the USB devices for Look for a modem, from the USB Kit:
   # windows/src/ports_haiku.cpp, with Haiku's headers only)
   target_sources(dmodem-win32 PRIVATE "${_win}/src/ports_haiku.cpp")
-  # (libbe: the Interface Kit; libdevice: the USB Kit; libnetwork: the
-  # sockets; libbsd: dl_iterate_phdr. libroot has the rest, dlopen and
-  # the threads too.)
-  target_link_libraries(dmodem-win32 PRIVATE be device network bsd)
+  # (libbe: the Interface Kit; libdevice: the USB Kit; libmedia: the
+  # sound of the layer (BSoundPlayer, BMediaRecorder); libtranslation:
+  # the images of the layer; libnetwork: the sockets; libbsd:
+  # dl_iterate_phdr. libroot has the rest, dlopen and the threads too.)
+  target_link_libraries(dmodem-win32 PRIVATE be device media translation network bsd)
 else()
   target_link_libraries(dmodem-win32 PRIVATE dl pthread)
 endif()
