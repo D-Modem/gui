@@ -217,3 +217,15 @@ void pathview_update()
 	SetWindowText(view, a);         /* (for a screen reader) */
 	InvalidateRect(view, NULL, FALSE);
 }
+
+/* Gets the reason that the modem cannot make a call: the headline of
+   the path when a step needs setup, for example "Not ready: SIP (no
+   account set up)". Writes the text (ANSI) to out. Returns false when
+   no step needs setup. */
+bool pathview_not_ready(char *out, int n)
+{
+	if (!path || !dmc_path_needs_setup(path))
+		return false;
+	to_ansi(dmc_path_headline(path), out, n);
+	return true;
+}

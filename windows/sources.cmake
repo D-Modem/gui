@@ -18,5 +18,6 @@ set(DMODEM_WIN_SOURCES
   termset.cpp
   calls.cpp
   ports.cpp
-  splash.cpp)
+  splash.cpp
+  tray.cpp)
 list(TRANSFORM DMODEM_WIN_SOURCES PREPEND "${CMAKE_CURRENT_LIST_DIR}/src/")

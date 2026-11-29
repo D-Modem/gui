@@ -213,7 +213,35 @@ modem's. `dmodem.ini` keeps the settings in `[terminal]` (the modem) and
   is empty, Telnet sends the name of the terminal type.
 - `exit_on_disconnect` (modem only): the app closes when a call ends.
 
-The status bar shows the connect timer during a call ("Online 0:01:05").
+The status bar has two parts:
+
+- The left part shows the call stage. When there is no call, it shows
+  "Ready", or "Not ready" and the reason. The reason comes from the
+  connection path of the Settings page (for example, "Not ready: SIP (no
+  account set up)"). During a call, it shows "Dialling 5551234",
+  "Ringing: 5551234 NAME (ring 2)", "Answering", "Connected at 50666 bps
+  V92/LAPM/V44", "Hanging up" or "Voice call". A message (for example,
+  "BUSY" or "NO CARRIER") replaces the stage for 5 seconds.
+- The right part shows the timer of the stage ("0:01:05"). The timer
+  starts when the modem dials or answers. It starts again from zero when
+  the call connects.
+
+The app puts an icon in the notification area (`tray.cpp`). The icons
+are pixel art in the 16-colour VGA palette. A computer in an icon is a
+CRT monitor on a desktop case.
+
+- When there is no call, the icon is the app icon.
+- When a call starts (dialling, ringing or answering), the icon is a
+  computer with signal arcs, in an animation.
+- When a call is connected, the icon is two computers and a cable. The
+  screen of the back computer lights when data goes out. The screen of
+  the front computer lights when data comes in.
+- When a call fails (for example, BUSY or NO CARRIER), the icon is the
+  two computers and a red disc with a cross, for 5 seconds.
+
+The tip of the icon shows the call stage. Click the icon to show the main
+window. `tools/tray_icons.py` makes the icon files
+(`windows/res/tray-*.ico`). The winport build has no notification area.
 Send Break (Call menu, or Ctrl+Break in a terminal) sends a break. On a
 COM port, the app holds the line at space for 250 ms (`SetCommBreak`). On
 Telnet, the app sends IAC BRK (`dmc_net_break`). TCP to dmodemd, rlogin

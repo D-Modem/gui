@@ -717,6 +717,7 @@ static void voice_command(HWND p, int id, int code)
 			return;
 		}
 		stop_sound();
+		app_dialling(n);
 		int tag = dmc_voice_dial(app.s, n);
 		if (tag > 0)
 			link_wait(tag, dialled, NULL);
