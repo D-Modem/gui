@@ -141,6 +141,13 @@ elseif(MACOSX_LEGACY_TARGET)
   # (cmake/macosx-legacy.cmake adds port/compat/macosx, the C library
   # functions that 10.4 does not have)
   target_link_libraries(dmodem-win32 PRIVATE "-framework Cocoa" "-framework OpenGL" pthread)
+  # (10.0: the frameworks that Cocoa holds, too. With the flat namespace
+  # of 10.0, the linker does not find their symbols through Cocoa.)
+  if(MACOSX_LEGACY_VERSION STREQUAL "10.0")
+    target_link_libraries(dmodem-win32 PRIVATE "-framework AppKit"
+      "-framework Foundation" "-framework ApplicationServices"
+      "-framework CoreFoundation")
+  endif()
 elseif(APPLE)
   target_link_libraries(dmodem-win32 PRIVATE "-framework Cocoa" pthread)
 elseif(HAIKU)
