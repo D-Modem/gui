@@ -112,16 +112,18 @@ def dial(frame):
     return img
 
 
-# a red disc of 7 x 7 pixels with a white cross: R red, M maroon edge,
-# W white
+# a red disc of 9 x 9 pixels with a thick white cross: R red, M maroon
+# edge, W white
 FAIL = [
-    '.MRRRM.',
-    'MRRRRRM',
-    'RRWRWRR',
-    'RRRWRRR',
-    'RRWRWRR',
-    'MRRRRRM',
-    '.MRRRM.',
+    '..MRRRM..',
+    '.MRRRRRM.',
+    'MRWWRWWRM',
+    'RRWWWWWRR',
+    'RRRWWWRRR',
+    'RRWWWWWRR',
+    'MRWWRWWRM',
+    '.MRRRRRM.',
+    '..MRRRM..',
 ]
 
 
@@ -136,7 +138,7 @@ def fail():
     for dy, row in enumerate(FAIL):
         for dx, ch in enumerate(row):
             if ch in colours:
-                img.putpixel((9 + dx, 9 + dy), colours[ch])
+                img.putpixel((7 + dx, 7 + dy), colours[ch])
     return img
 
 
