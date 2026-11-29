@@ -34,9 +34,22 @@ Thus, if a setting is added to the modem, it shows in the app without a
 change here. The library checks a change and sends it as its AT command. The
 app keeps the change when the modem says OK.
 
-The modem keeps no stored profile. Thus the page shows the init string of
-AT!R. Its **Keep** button saves the string in the line settings of the app.
-The app sends the string each time that the modem opens.
+The page has these buttons for the settings of the modem:
+
+- **Defaults** sends AT&F. The modem sets each setting to its default.
+- **Save to NVRAM** sends AT&W. The modem writes the settings to its
+  stored profile. The modem uses the stored profile when it starts and
+  after ATZ. The built-in modem keeps the stored profile in
+  `dmodem0.nvram`, in the folder of `dmodem.ini`. On Windows, `dmodemd`
+  uses the same file when it runs alone. If the modem cannot write its
+  NVRAM, the status bar tells you.
+- **Load from NVRAM** sends ATZ. The modem hangs up a call and sets the
+  settings of its stored profile.
+
+The page also shows the init string of AT!R. Its **Keep** button saves the
+string in the line settings of the app. The app sends the string each time
+that the modem opens. Use the init string for a modem that has no NVRAM
+(for example, `dmodem-ari`).
 
 ## The pages
 
@@ -44,11 +57,11 @@ The app has seven pages:
 
 | Page | Contents |
 | --- | --- |
-| Modem | The state ("Idle", "Dialling", "Online") and its detail (the CONNECT line, the caller), Dial, Answer, Hang Up, the line and the device, Start or Stop |
-| Phone | The state of a voice call, Call and Answer, the keypad (DTMF), Mute and Listen. The answering machine (on or off, rings, the greeting) and its messages |
+| Modem | The state ("Idle", "Dialling", "Online") and its detail (the CONNECT line, the caller), Dial, Answer, Hang Up, the line and the device, Start or Stop. The phone book |
+| Phone | The state of a voice call, Call and Answer, the keypad (DTMF), Mute and Listen. The answering machine (on or off, rings, the greeting) and its messages. The phone book |
 | Terminal | The AT console. The buttons **Full-screen setup** (AT!CF) and **Command-line setup** (AT!CT). The type of terminal |
 | Remote | SSH, Telnet or rlogin. The server, its port (empty: the port of the protocol) and the user. The login method of SSH (keys and the agent, the agent only, a key file, the import of a PuTTY key). Connect. A separate terminal, with its type. The terminal sends its size to the server when the size changes |
-| Settings | The connection path. Groups of settings as native controls, with the changed settings marked. Defaults (ATZ), the init string and Keep |
+| Settings | The connection path. Groups of settings as native controls, with the changed settings marked. Defaults (AT&F), Save to NVRAM (AT&W), Load from NVRAM (ATZ), the init string and Keep |
 | Call Stats | The rows of AT#UD and the report of ATI11, refreshed after each call |
 | Log | The text that dmodemd printed, and the command line that started it |
 
@@ -179,12 +192,19 @@ COM port, the app holds the line at space for 250 ms (`SetCommBreak`). On
 Telnet, the app sends IAC BRK (`dmc_net_break`). TCP to dmodemd, rlogin
 and SSH cannot send a break, and the status bar tells you.
 
+`phonebook.cpp` has the phone book. An entry is a name and a number (or a
+SIP address). `dmodem.ini` keeps the entries in the `[sessions]` section
+(`count`, `name1`, `number1` ...). The Modem page and the Phone page show
+the phone book with the buttons **New**, **Edit** and **Remove**. Click an
+entry to put its number in the Number box. Double-click an entry, or
+push Enter, to dial it: a data call (ATD) on the Modem page, a voice call
+on the Phone page. A change on one page shows on the other page and in
+the Call dialog.
+
 `calls.cpp` has the Call menu, as HyperTerminal has it:
 
-- Call opens the Call dialog. A session is a name and a number (or a SIP
-  address). `dmodem.ini` keeps the sessions in the `[sessions]` section
-  (`count`, `name1`, `number1` ...). Save adds or changes a session, and
-  Delete removes it. Call dials the number (ATD) and shows the Terminal
+- Call opens the Call dialog. A session is an entry of the phone book.
+  Save adds or changes a session, and Delete removes it. Call dials the number (ATD) and shows the Terminal
   page.
 - Wait for a Call sends ATS0=1: the modem answers at the first ring. The
   app sends ATS0=1 again each time the modem opens. When you clear the

@@ -239,4 +239,20 @@
 #define IDC_T_TELNETLABEL 1263
 #define IDC_T_EXIT      1264
 
+/* the phone book (phonebook.cpp): the control, its parts, the dialog of
+   an entry; the control on the Modem and Phone pages */
+#define IDD_PHONEBOOK 1280
+#define IDC_P_NAME 1281
+#define IDC_P_NUMBER 1282
+#define IDC_P_BOX 1283
+#define IDC_P_LIST 1284
+#define IDC_P_NEW 1285
+#define IDC_P_EDIT 1286
+#define IDC_P_REMOVE 1287
+#define IDC_PHONEBOOK 413
+#define IDC_V_PHONEBOOK 1024
+/* the Settings page's NVRAM buttons (AT&W, ATZ) */
+#define IDC_NVSAVE 608
+#define IDC_NVLOAD 609
+
 #endif

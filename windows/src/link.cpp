@@ -446,6 +446,14 @@ static bool start_embedded()
 	/* (the library opens it with the C library: "/" on Linux and macOS) */
 	strcat(data, DIR_SEP "dmodem0.data");
 	e.data_file = data;
+#ifdef DMODEM_EMBED_HAS_NVRAM
+	/* the stored profile (AT&W, ATZ), beside dmodem.ini: on Windows the
+	   file that dmodemd uses when it runs by itself */
+	char nvram[MAX_PATH];
+	app_data_dir(nvram, sizeof(nvram) - 16);
+	strcat(nvram, DIR_SEP "dmodem0.nvram");
+	e.nvram_file = nvram;
+#endif
 	if (!embed)
 		embed = dmodem_embed_new();
 	if (!embed)

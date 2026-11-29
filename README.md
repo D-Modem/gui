@@ -12,14 +12,14 @@ desktop program. You can dial and answer from a window, change the settings
 without AT commands, and see the results of the last call. The app is a
 thin Win32 shell over one small C library, libdmodemctl.
 
-- **Modem**: the state of the call, dial, answer and hang up, and the line that the modem uses
-- **Phone**: voice calls through the sound card (dial, answer, keypad), and an
+- **Modem**: the state of the call, dial, answer and hang up, the line that the modem uses, and a phone book
+- **Phone**: voice calls through the sound card (dial, answer, keypad), the phone book, and an
   answering machine that takes messages on this computer when you enable it (disabled by default)
 - **Terminal**: the AT console, and the setup screens of the modem (AT!CF, AT!CT)
 - **Remote**: log in to a server by SSH, Telnet or rlogin, in a separate terminal. SSH is built in, on libssh, and it uses the keys and the agent of OpenSSH and PuTTY
 - **Terminal types**: the terminal emulator of the D-Modem app, ported to C: xterm, DEC VT52 to VT525, ANSI-BBS, PETSCII, ATASCII, Viewdata, Minitel and Tektronix 4014, with sixel, ReGIS and Tektronix graphics
 - **HyperTerminal items**: file transfers (ZMODEM, YMODEM, XMODEM and Kermit), copy and capture, and the ASCII Setup, Terminal Settings and Call menu of HyperTerminal. Refer to [Features](docs/features.md)
-- **Settings**: each modem setting as a native control, from AT!M
+- **Settings**: each modem setting as a native control, from AT!M. Save the settings to the NVRAM of the modem (AT&W)
 - **Call Stats**: the rate, modulation, error control and line figures of the last call (AT#UD, ATI11)
 - **Line settings**: a SIP account, a USB modem, or a modem that already runs (dmodemd, or a hardware modem such as the MultiTech MT9234MU). **Look for a modem** finds the modem and its port
 

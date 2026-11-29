@@ -165,6 +165,8 @@ void settings_state()
 	bool idle = dmc_state(app.s) == DMC_IDLE && model;
 	EnableWindow(GetDlgItem(page, IDC_CHANGE), idle);
 	EnableWindow(GetDlgItem(page, IDC_DEFAULTS), idle);
+	EnableWindow(GetDlgItem(page, IDC_NVSAVE), idle);
+	EnableWindow(GetDlgItem(page, IDC_NVLOAD), idle);
 	EnableWindow(GetDlgItem(page, IDC_RELOAD),
 		     dmc_state(app.s) != DMC_CLOSED);
 }
@@ -300,12 +302,23 @@ static void change_selected()
 	}
 }
 
+/* The result of AT&F or ATZ: the settings read again. */
 static void reset_done(const dmc_event *ev, void *data)
 {
 	(void)data;
 	if (!ev->ok)
-		app_message("The modem refused ATZ");
+		app_message("The modem refused the command");
 	settings_load();
+}
+
+/* The result of AT&W: a message on the status bar. */
+static void nv_saved(const dmc_event *ev, void *data)
+{
+	(void)data;
+	app_message(ev->ok ? "The settings are in the modem's NVRAM: the "
+		    "modem uses them when it starts and after ATZ" :
+		    "The modem cannot save its NVRAM (AT&W): the file is "
+		    "read-only, or the modem has no NVRAM");
 }
 
 static void settings_command(HWND p, int id, int code)
@@ -326,9 +339,18 @@ static void settings_command(HWND p, int id, int code)
 		settings_load();
 		break;
 	case IDC_DEFAULTS:
-		if (MessageBox(app.main, "Put every setting back to its default "
-			       "(ATZ)?", "D-Modem", MB_OKCANCEL |
+		if (MessageBox(app.main, "Put every setting back to its factory "
+			       "default (AT&F)?", "D-Modem", MB_OKCANCEL |
 			       MB_ICONQUESTION) == IDOK)
+			link_command("AT&F", 0, reset_done, NULL);
+		break;
+	case IDC_NVSAVE:
+		link_command("AT&W", 0, nv_saved, NULL);
+		break;
+	case IDC_NVLOAD:
+		if (MessageBox(app.main, "Put every setting back as the NVRAM "
+			       "has it (ATZ)? This hangs up a call.", "D-Modem",
+			       MB_OKCANCEL | MB_ICONQUESTION) == IDOK)
 			link_command("ATZ", 0, reset_done, NULL);
 		break;
 	case IDC_KEEP:
@@ -403,6 +425,8 @@ HWND settings_page_new(HWND parent)
 	make_child("BUTTON", "&Change...", WS_TABSTOP, page, IDC_CHANGE);
 	make_child("BUTTON", "&Reload", WS_TABSTOP, page, IDC_RELOAD);
 	make_child("BUTTON", "&Defaults", WS_TABSTOP, page, IDC_DEFAULTS);
+	make_child("BUTTON", "Save to &NVRAM", WS_TABSTOP, page, IDC_NVSAVE);
+	make_child("BUTTON", "Load &from NVRAM", WS_TABSTOP, page, IDC_NVLOAD);
 	make_child("EDIT", "", WS_TABSTOP | ES_READONLY | ES_AUTOHSCROLL, page,
 		   IDC_INIT, WS_EX_CLIENTEDGE);
 	make_child("BUTTON", "&Keep", WS_TABSTOP, page, IDC_KEEP);
@@ -428,6 +452,11 @@ void settings_page_layout(HWND p, int w, int h)
 	MoveWindow(GetDlgItem(p, IDC_CHANGE), m, y, bw, bh, TRUE);
 	MoveWindow(GetDlgItem(p, IDC_RELOAD), 2 * m + bw, y, bw, bh, TRUE);
 	MoveWindow(GetDlgItem(p, IDC_DEFAULTS), 3 * m + 2 * bw, y, bw, bh, TRUE);
+	/* (the NVRAM's at the right) */
+	int nw = 120;
+	MoveWindow(GetDlgItem(p, IDC_NVLOAD), w - m - nw, y, nw, bh, TRUE);
+	MoveWindow(GetDlgItem(p, IDC_NVSAVE), w - 2 * m - 2 * nw, y, nw, bh,
+		   TRUE);
 	y += bh + m;
 	MoveWindow(GetDlgItem(p, IDC_INIT), m, y, w - 3 * m - bw, bh, TRUE);
 	MoveWindow(GetDlgItem(p, IDC_KEEP), w - m - bw, y, bw, bh, TRUE);
