@@ -14,9 +14,13 @@
 #                          release), with emulated TLS for Mac OS X 10.4
 #   MACOSX_LEGACY_SYSROOT  the macosx10.4 sysroot of clang-retro/dos-sdk
 #                          (packaging/get-toolchain.sh -s macosx10.4): libc++,
-#                          and MacOSX10.4u.sdk in it
+#                          the builtins, and MacOSX10.4.sdk in it
 #   MACOSX_LEGACY_CCTOOLS  Apple's ld64 and ar for PowerPC
 #                          (dos-sdk's scripts/build-cctools-ppc.sh)
+# This is optional:
+#   MACOSX_LEGACY_SDK      the Mac OS X 10.4 SDK: a 10.4 sysroot of
+#                          clang-retro/macosx-sdk (build-sysroot.sh 10.4).
+#                          Default: MACOSX_LEGACY_SYSROOT/MacOSX10.4.sdk.
 # The environment variables of the same names also set them.
 set(CMAKE_SYSTEM_NAME Darwin)
 set(CMAKE_SYSTEM_VERSION 8.0)
@@ -33,12 +37,23 @@ foreach(_v ARCH LLVM SYSROOT CCTOOLS)
   set(ENV{MACOSX_LEGACY_${_v}} "${MACOSX_LEGACY_${_v}}")
 endforeach()
 # (try_compile projects see these)
+if(NOT MACOSX_LEGACY_SDK AND DEFINED ENV{MACOSX_LEGACY_SDK})
+  set(MACOSX_LEGACY_SDK "$ENV{MACOSX_LEGACY_SDK}")
+endif()
+if(NOT MACOSX_LEGACY_SDK)
+  set(MACOSX_LEGACY_SDK "${MACOSX_LEGACY_SYSROOT}/MacOSX10.4.sdk")
+endif()
+if(NOT EXISTS "${MACOSX_LEGACY_SDK}/usr/lib/crt1.o")
+  message(FATAL_ERROR "MACOSX_LEGACY_SDK (${MACOSX_LEGACY_SDK}) is not a Mac OS X 10.4 SDK: it has no usr/lib/crt1.o")
+endif()
+set(MACOSX_LEGACY_SDK "${MACOSX_LEGACY_SDK}" CACHE STRING "" FORCE)
+set(ENV{MACOSX_LEGACY_SDK} "${MACOSX_LEGACY_SDK}")
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
-  MACOSX_LEGACY_ARCH MACOSX_LEGACY_LLVM MACOSX_LEGACY_SYSROOT MACOSX_LEGACY_CCTOOLS)
+  MACOSX_LEGACY_ARCH MACOSX_LEGACY_LLVM MACOSX_LEGACY_SYSROOT MACOSX_LEGACY_CCTOOLS
+  MACOSX_LEGACY_SDK)
 
 set(CMAKE_SYSTEM_PROCESSOR ${MACOSX_LEGACY_ARCH})
 set(MACOSX_LEGACY_TARGET "${MACOSX_LEGACY_ARCH}-apple-macosx10.4")
-set(MACOSX_LEGACY_SDK "${MACOSX_LEGACY_SYSROOT}/MacOSX10.4u.sdk")
 set(_cct "${MACOSX_LEGACY_CCTOOLS}/bin/powerpc-apple-darwin8-")
 
 set(CMAKE_OSX_SYSROOT "${MACOSX_LEGACY_SDK}")
