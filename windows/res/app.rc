@@ -10,6 +10,15 @@
 
 IDI_APP ICON "dmodem.ico"
 
+/* the icons of the notification area (tray.cpp, tools/tray_icons.py) */
+IDI_TRAY_DIAL0 ICON "tray-dial-0.ico"
+IDI_TRAY_DIAL1 ICON "tray-dial-1.ico"
+IDI_TRAY_DIAL2 ICON "tray-dial-2.ico"
+IDI_TRAY_NET00 ICON "tray-net-00.ico"
+IDI_TRAY_NET01 ICON "tray-net-01.ico"
+IDI_TRAY_NET10 ICON "tray-net-10.ico"
+IDI_TRAY_NET11 ICON "tray-net-11.ico"
+
 /* the logo of the start-up splash, on black and on white (splash.cpp) */
 IDB_SPLASH_K BITMAP "splash-k.bmp"
 IDB_SPLASH_W BITMAP "splash-w.bmp"

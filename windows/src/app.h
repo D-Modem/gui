@@ -163,6 +163,8 @@ void link_embed(WPARAM w, LPARAM l);
 void link_type(const char *data, int n);
 /* bytes to the far end as they are (a file transfer's) */
 void link_send(const char *data, int n);
+/* the counts of bytes that went to the modem (tx) and came from it (rx) */
+void link_traffic(unsigned long *tx, unsigned long *rx);
 /* how many more bytes link_send can take now */
 int link_room();
 int link_command(const char *cmd, int flags, ResponseFn fn, void *data);
@@ -187,6 +189,8 @@ void link_wait(int tag, ResponseFn fn, void *data);
 /* main.cpp */
 void app_log(const char *line);
 void app_message(const char *text);     /* the status bar's */
+/* the number that a data or voice call dials, for the status bar */
+void app_dialling(const char *number);
 /* the modem's events, the state */
 void app_event(const dmc_event *ev);
 void app_state();
@@ -361,7 +365,18 @@ HWND settings_page_new(HWND parent);
    the line settings and the modem are now; its height */
 HWND pathview_new(HWND parent);
 void pathview_update();
+/* tray.cpp: the icon in the notification area */
+void tray_init(HWND w);
+/* the icon for the modem state, and its tip (ANSI) */
+void tray_state(int st, const char *text);
+void tray_tick();
+/* true when the main window's message was for the icon */
+bool tray_message(UINT m, WPARAM wp, LPARAM lp);
+void tray_remove();
 int pathview_height();
+/* the headline when a step of the path needs setup ("Not ready: SIP (no
+   account set up)"); false when no step needs setup */
+bool pathview_not_ready(char *out, int n);
 void settings_page_layout(HWND page, int w, int h);
 void settings_load();
 void settings_clear();

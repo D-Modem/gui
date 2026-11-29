@@ -11,6 +11,15 @@
 #define IDR_MENU        100
 #define IDB_SPLASH_K    101     /* the logo of the splash, on black */
 #define IDB_SPLASH_W    102     /* the logo of the splash, on white */
+/* the icons of the notification area (tray.cpp): a call that starts
+   (three frames), and a connected call (data out, data in) */
+#define IDI_TRAY_DIAL0  110
+#define IDI_TRAY_DIAL1  111
+#define IDI_TRAY_DIAL2  112
+#define IDI_TRAY_NET00  113
+#define IDI_TRAY_NET01  114
+#define IDI_TRAY_NET10  115
+#define IDI_TRAY_NET11  116
 
 #define IDM_LINE        200
 #define IDM_START       201

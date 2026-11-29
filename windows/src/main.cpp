@@ -15,6 +15,16 @@
 App app;
 
 static HWND status_bar;
+/* The parts of the status bar: the call stage (or Ready / Not ready) at
+   the left, and the time of the stage at the right edge. A message
+   replaces the stage for MESSAGE_MS. */
+enum { SB_STAGE, SB_TIME, SB_PARTS };
+#define MESSAGE_MS 5000
+/* the last message (ANSI), and when it stops (GetTickCount); 0 when no
+   message shows */
+static char message[512];
+static DWORD message_until;
+static void show_state();
 
 enum { PAGE_MODEM, PAGE_PHONE, PAGE_TERM, PAGE_REMOTE, PAGE_SETTINGS,
        PAGE_STATS, PAGE_LOG, PAGES };
@@ -96,11 +106,15 @@ void to_ansi(const char *s, char *out, int n)
 	out[o] = '\0';
 }
 
+/* Shows a message in the stage part of the status bar for MESSAGE_MS.
+   After that time, the call stage shows again. */
 void app_message(const char *text)
 {
-	char a[512];
-	to_ansi(text, a, sizeof(a));
-	SendMessage(status_bar, SB_SETTEXT, 0, (LPARAM)a);
+	to_ansi(text, message, sizeof(message));
+	message_until = GetTickCount() + MESSAGE_MS;
+	if (!message_until)
+		message_until = 1;
+	show_state();
 }
 
 void app_log(const char *line)
@@ -108,38 +122,173 @@ void app_log(const char *line)
 	log_append(line);
 }
 
-/* when the call was connected (GetTickCount), 0 when not online; the
-   seconds the status bar shows */
+/* when the call was connected (GetTickCount), 0 when not online */
 static DWORD online_at;
-static long online_shown = -1;
+/* when the timed stage started (GetTickCount): dialling, answering, or
+   the call; 0 when no stage is timed. The seconds that the status bar
+   shows. */
+static DWORD stage_at;
+static long stage_shown = -1;
+/* the number that the last call dials, empty when it is not known (an
+   ATD that the user types on the Terminal page) */
+static char dial_number[128];
 
-/* the state in the status bar, with the connect timer when online, as
-   HyperTerminal has it: "Online 0:01:05" */
-static void show_state()
+/* Keeps the number that a call dials, to show it in the status bar
+   while the modem dials. */
+void app_dialling(const char *number)
 {
-	char t[160];
-	int st = dmc_state(app.s);
-	if (link_running() && st == DMC_CLOSED) {
-		strcpy(t, "Starting");
-	} else if (online_at) {
-		long s = (long)((GetTickCount() - online_at) / 1000);
-		online_shown = s;
-		_snprintf(t, sizeof(t), "%s %ld:%02ld:%02ld", dmc_state_name(st),
-			  s / 3600, s / 60 % 60, s % 60);
-	} else {
-		_snprintf(t, sizeof(t), "%s", dmc_state_name(st));
-	}
-	t[sizeof(t) - 1] = '\0';
-	SendMessage(status_bar, SB_SETTEXT, 1, (LPARAM)t);
+	_snprintf(dial_number, sizeof(dial_number), "%s", number);
+	dial_number[sizeof(dial_number) - 1] = '\0';
 }
 
-/* the connect timer moved on a second */
+/* Gets the group of a modem state for the stage timer: 1 for dialling
+   or answering, 2 for a data call, 3 for a voice call, 0 for a state
+   with no timer. A change of group starts the timer again. */
+static int timed_group(int st)
+{
+	switch (st) {
+	case DMC_DIALING:
+	case DMC_ANSWERING:
+		return 1;
+	case DMC_ONLINE:
+	case DMC_ONLINE_COMMAND:
+		return 2;
+	case DMC_VOICE:
+	case DMC_VOICEMAIL:
+		return 3;
+	}
+	return 0;
+}
+
+/* Writes the connection of a data call to t: the rate and the
+   protocols of the CONNECT line ("CONNECT 31200/V34/LAPM" gives
+   " at 31200 bps V34/LAPM"). Writes an empty text when the CONNECT line
+   has no rate or protocols. */
+static void link_text(char *t, int n)
+{
+	t[0] = '\0';
+	const char *c = dmc_connect_text(app.s);
+	if (!c)
+		return;
+	if (!strncmp(c, "CONNECT", 7))
+		c += 7;
+	while (*c == ' ')
+		c++;
+	int rate = dmc_connect_rate(app.s);
+	if (rate > 0) {
+		while (*c >= '0' && *c <= '9')
+			c++;
+		while (*c == '/' || *c == ' ')
+			c++;
+		_snprintf(t, n, " at %d bps%s%s", rate, *c ? " " : "", c);
+	} else if (*c) {
+		_snprintf(t, n, " (%s)", c);
+	}
+	t[n - 1] = '\0';
+}
+
+/* Writes the call stage for the status bar to t: "Ready" or the reason
+   for "Not ready" when there is no call, else the stage of the call
+   ("Dialling 5551234", "Ringing", "Connected" and so on). */
+static void stage_text(int st, char *t, int n)
+{
+	const char *num = dmc_caller_number(app.s);
+	const char *name = dmc_caller_name(app.s);
+	switch (st) {
+	case DMC_CLOSED:
+		if (pathview_not_ready(t, n))
+			return;
+		_snprintf(t, n, "%s", link_running() ? "Starting the modem" :
+			  "Not ready: the modem is off");
+		break;
+	case DMC_IDLE:
+		if (pathview_not_ready(t, n))
+			return;
+		_snprintf(t, n, "Ready");
+		break;
+	case DMC_DIALING:
+		_snprintf(t, n, "Dialling%s%s", dial_number[0] ? " " : "",
+			  dial_number);
+		break;
+	case DMC_RINGING: {
+		int rings = dmc_ring_count(app.s);
+		_snprintf(t, n, "Ringing%s%s%s%s (ring %d)",
+			  num && *num ? ": " : "", num ? num : "",
+			  name && *name ? " " : "", name ? name : "",
+			  rings > 0 ? rings : 1);
+		break;
+	}
+	case DMC_ANSWERING:
+		_snprintf(t, n, "Answering");
+		break;
+	case DMC_ONLINE:
+	case DMC_ONLINE_COMMAND: {
+		char l[256];
+		link_text(l, sizeof(l));
+		_snprintf(t, n, "Connected%s%s", l,
+			  st == DMC_ONLINE_COMMAND ? " (command mode)" : "");
+		break;
+	}
+	case DMC_HANGING_UP:
+		_snprintf(t, n, "Hanging up");
+		break;
+	case DMC_CONFIGURATOR:
+		_snprintf(t, n, "Busy: the configurator runs");
+		break;
+	case DMC_VOICE:
+		_snprintf(t, n, "Voice call");
+		break;
+	case DMC_VOICEMAIL:
+		_snprintf(t, n, "Taking a message");
+		break;
+	default:
+		_snprintf(t, n, "%s", dmc_state_name(st));
+		break;
+	}
+	t[n - 1] = '\0';
+}
+
+/* Shows the call stage (or a message that has not timed out) and the
+   timer in the status bar. The timer is "0:01:05", as HyperTerminal
+   shows it. */
+static void show_state()
+{
+	char t[512];
+	int st = dmc_state(app.s);
+	if (message_until && (int)(GetTickCount() - message_until) >= 0)
+		message_until = 0;
+	if (message_until)
+		SendMessage(status_bar, SB_SETTEXT, SB_STAGE, (LPARAM)message);
+	else {
+		stage_text(st, t, sizeof(t));
+		SendMessage(status_bar, SB_SETTEXT, SB_STAGE, (LPARAM)t);
+	}
+	t[0] = '\0';
+	if (stage_at) {
+		long s = (long)((GetTickCount() - stage_at) / 1000);
+		stage_shown = s;
+		/* (two tabs: the status bar aligns the text on the right) */
+		_snprintf(t, sizeof(t), "\t\t%ld:%02ld:%02ld", s / 3600,
+			  s / 60 % 60, s % 60);
+		t[sizeof(t) - 1] = '\0';
+	}
+	SendMessage(status_bar, SB_SETTEXT, SB_TIME, (LPARAM)t);
+	/* (the tip of the tray icon: the stage, not a message) */
+	stage_text(st, t, sizeof(t));
+	tray_state(st, t);
+}
+
+/* Shows the status bar again when the timer moved on by a second, or
+   when the message timed out. */
 static void state_tick()
 {
-	if (online_at && (long)((GetTickCount() - online_at) / 1000) != online_shown)
+	if ((stage_at && (long)((GetTickCount() - stage_at) / 1000) !=
+	     stage_shown) ||
+	    (message_until && (int)(GetTickCount() - message_until) >= 0))
 		show_state();
 }
 
+/* Updates the pages and the status bar for the state of the modem. */
 void app_state()
 {
 	int st = dmc_state(app.s);
@@ -149,7 +298,13 @@ void app_state()
 		online_at = GetTickCount() ? GetTickCount() : 1;
 	else if (!on)
 		online_at = 0;
-	show_state();
+	static int group;
+	int g = timed_group(st);
+	if (g != group)
+		stage_at = g ? (GetTickCount() ? GetTickCount() : 1) : 0;
+	group = g;
+	if (st == DMC_IDLE)
+		dial_number[0] = '\0';
 	/* Terminal Settings: Exit program upon disconnecting */
 	if (was_online && !online_at && termset_exit_on_disconnect())
 		PostMessage(app.main, WM_CLOSE, 0, 0);
@@ -157,6 +312,9 @@ void app_state()
 	voice_state();
 	term_state();
 	settings_state();
+	/* (after settings_state: it updates the path, which tells if the
+	   modem is ready) */
+	show_state();
 }
 
 void app_opened()
@@ -191,10 +349,13 @@ void app_event(const dmc_event *ev)
 	}
 	case DMC_EV_RESULT:
 		if (!strcmp(ev->result, "RING")) {
-			app_message("Ringing");
+			/* (the stage shows the ring and its count) */
+			message_until = 0;
+			show_state();
 			if (GetForegroundWindow() != app.main)
 				FlashWindow(app.main, TRUE);
-		} else if (ev->result[0]) {
+		} else if (ev->result[0] && strncmp(ev->result, "CONNECT", 7)) {
+			/* (not CONNECT: the stage shows the rate) */
 			app_message(ev->result);
 		}
 		break;
@@ -285,8 +446,13 @@ static void layout()
 	RECT sb;
 	GetWindowRect(status_bar, &sb);
 	int sbh = sb.bottom - sb.top;
-	int parts[2] = { r.right - 200, -1 };
-	SendMessage(status_bar, SB_SETPARTS, 2, (LPARAM)parts);
+	/* the stage at the left, the timer at the right edge; the timer
+	   ends before the size grip, which would cover it */
+	int grip = GetSystemMetrics(SM_CXVSCROLL);
+	int parts[SB_PARTS] = { r.right - grip - 80, r.right - grip };
+	SendMessage(status_bar, SB_SETPARTS, SB_PARTS, (LPARAM)parts);
+	/* (a part gets no text before it is made) */
+	show_state();
 	MoveWindow(app.tabs, 4, 4, r.right - 8, r.bottom - sbh - 8, TRUE);
 	RECT in = { 0, 0, r.right - 8, r.bottom - sbh - 8 };
 	TabCtrl_AdjustRect(app.tabs, FALSE, &in);
@@ -343,6 +509,7 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 		}
 		show_page(PAGE_MODEM);
 		SetTimer(w, TIMER_PUMP, 50, NULL);
+		tray_init(w);
 		app_state();
 		return 0;
 	}
@@ -402,6 +569,7 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 			char cmd[140];
 			_snprintf(cmd, sizeof(cmd), "ATD%s", n);
 			cmd[sizeof(cmd) - 1] = '\0';
+			app_dialling(n);
 			link_command(cmd, 0, call_done, NULL);
 			/* (the call on the Terminal page, as HyperTerminal) */
 			TabCtrl_SetCurSel(app.tabs, PAGE_TERM);
@@ -547,6 +715,7 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 		xfer_pump();
 		capture_tick();
 		state_tick();
+		tray_tick();
 		return 0;
 	case WM_APP_XFER:
 		xfer_message(wp, lp);
@@ -564,6 +733,7 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 		remote_ssh(lp);
 		return 0;
 	case WM_DESTROY:
+		tray_remove();
 		KillTimer(w, TIMER_PUMP);
 		KillTimer(w, TIMER_VOICE);
 		audio_stop();
@@ -574,6 +744,8 @@ static LRESULT CALLBACK main_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
 		PostQuitMessage(0);
 		return 0;
 	}
+	if (tray_message(m, wp, lp))
+		return 0;
 	return DefWindowProc(w, m, wp, lp);
 }
 
