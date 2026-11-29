@@ -303,6 +303,35 @@ bool call_waiting();
 void call_wait(bool on);
 void call_opened();
 
+/* phonebook.cpp: the phone book (names and numbers, in [sessions] of
+   dmodem.ini), for the Modem and Phone pages and the Call dialog */
+struct PhoneEntry {
+	char name[64];
+	char number[128];
+};
+/* Reads the entries from dmodem.ini again. */
+void phonebook_reload();
+/* Gives the number of entries. */
+int phonebook_count();
+/* Gives entry i (in the order of the names), or NULL. */
+const PhoneEntry *phonebook_entry(int i);
+/* Gives the index of the entry called name (case is ignored), or -1. */
+int phonebook_find(const char *name);
+/* Adds an entry, or changes the entry called old_name (NULL: a new
+   one, or the entry that has the same name). Returns false if the
+   phone book is full or name or number is empty. */
+bool phonebook_put(const char *old_name, const char *name,
+		   const char *number);
+/* Removes the entry called name. */
+void phonebook_remove(const char *name);
+/* What the phone book control gives its page: the number of the entry
+   that the user clicked (dial false) or double-clicked (dial true). */
+typedef void (*PhonebookFn)(const char *number, bool dial);
+/* Makes a phone book control (a group box, the list, the New, Edit and
+   Remove buttons) on parent, with the id id. New starts with the text
+   of the control number_id of parent. */
+HWND phonebook_new(HWND parent, int id, int number_id, PhonebookFn fn);
+
 /* termset.cpp: Terminal Settings, for the modem's terminal or the
    Remote page's ([terminal], [remote_terminal] in dmodem.ini) */
 void termset_apply(HWND view, bool remote);

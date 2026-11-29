@@ -17,6 +17,7 @@ set(DMODEM_WIN_SOURCES
   ascii.cpp
   termset.cpp
   calls.cpp
+  phonebook.cpp
   ports.cpp
   splash.cpp
   tray.cpp)
