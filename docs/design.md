@@ -228,10 +228,10 @@ The status bar has two parts:
 
 The app puts an icon in the notification area (`tray.cpp`). When there
 is no call, the icon is the app icon. When a call starts (dialling,
-ringing or answering), the icon is a computer with signal arcs, in an
-animation. When a call is connected, the icon is two computers. The back
-computer lights when data goes out. The front computer lights when data
-comes in. The tip of the icon shows the call stage. Click the icon to
+ringing or answering), the icon is a CRT monitor with signal arcs, in an
+animation. When a call is connected, the icon is two CRT monitors. The
+back monitor lights when data goes out. The front monitor lights when
+data comes in. The tip of the icon shows the call stage. Click the icon to
 show the main window. `tools/tray_icons.py` makes the icon files
 (`windows/res/tray-*.ico`). The winport build has no notification area.
 Send Break (Call menu, or Ctrl+Break in a terminal) sends a break. On a

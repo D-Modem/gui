@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Makes the icons of the notification area (the tray), as pixel art:
+"""Makes the icons of the notification area (the tray), as pixel art of
+CRT monitors:
 
-  windows/res/tray-net-TR.ico  a call is connected: two computers, the
+  windows/res/tray-net-TR.ico  a call is connected: two monitors, the
                                back one lights when data goes out (T=1)
                                and the front one lights when data comes
                                in (R=1)
   windows/res/tray-dial-N.ico  a call starts (dialling, ringing,
-                               answering): a computer with signal arcs,
+                               answering): a monitor with signal arcs,
                                N (0 to 2) is the frame of the animation
 
 Each icon has 16 and 32 pixels (32 is the 16 pixel art at 2x), in 256
@@ -41,30 +42,46 @@ def rect(img, x0, y0, x1, y1, c):
             img.putpixel((x, y), c)
 
 
+# A CRT monitor of 10 x 11 pixels, seen from the front and a little from
+# the side: the deep case of the tube goes back at the top and the right.
+# K ink, L light edge, F face, S shade, D case, C screen, . clear.
+CRT = [
+    '..KKKKKK..',
+    '.KDDDDDDK.',
+    'KKKKKKKKDK',
+    'KLLLLLLSDK',
+    'KLFCCCFSDK',
+    'KLCCCCCSDK',
+    'KLCCCCCSDK',
+    'KLFCCCFSK.',
+    'KKKKKKKKK.',
+    '..KSSSK...',
+    '.KKKKKKK..',
+]
+CASE = (160, 160, 160, 255)
+
+
 def computer(img, x, y, screen, glare=None):
-    """Draws a computer of 9 x 9 pixels with its top left corner at
-    (x, y): a monitor with a screen of the colour screen, and a stand."""
-    rect(img, x, y, x + 8, y + 6, INK)
-    rect(img, x + 1, y + 1, x + 7, y + 5, FACE)
-    rect(img, x + 1, y + 1, x + 7, y + 1, LIGHT)
-    rect(img, x + 1, y + 1, x + 1, y + 5, LIGHT)
-    rect(img, x + 7, y + 2, x + 7, y + 5, SHADE)
-    rect(img, x + 2, y + 2, x + 6, y + 4, screen)
+    """Draws a CRT monitor (CRT) with its top left corner at (x, y). The
+    screen has the colour screen, and a glare pixel at its top left
+    when glare is set. The corners of the screen are rounded."""
+    colours = {'K': INK, 'L': LIGHT, 'F': FACE, 'S': SHADE, 'D': CASE,
+               'C': screen}
+    for dy, row in enumerate(CRT):
+        for dx, ch in enumerate(row):
+            if ch in colours:
+                img.putpixel((x + dx, y + dy), colours[ch])
     if glare:
-        img.putpixel((x + 2, y + 2), glare)
-    rect(img, x + 3, y + 7, x + 5, y + 7, INK)
-    rect(img, x + 2, y + 8, x + 6, y + 8, INK)
-    rect(img, x + 3, y + 7, x + 5, y + 7, SHADE)
-    rect(img, x + 2, y + 8, x + 6, y + 8, INK)
+        img.putpixel((x + 3, y + 5), glare)
 
 
 def net(tx, rx):
     """Draws the icon of a connected call: the back computer lit for
     data out (tx), the front computer lit for data in (rx)."""
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    computer(img, 0, 1, SCREEN_ON if tx else SCREEN_OFF,
+    computer(img, 0, 0, SCREEN_ON if tx else SCREEN_OFF,
              GLARE_ON if tx else None)
-    computer(img, 7, 7, SCREEN_ON if rx else SCREEN_OFF,
+    computer(img, 6, 5, SCREEN_ON if rx else SCREEN_OFF,
              GLARE_ON if rx else None)
     return img
 
@@ -83,7 +100,7 @@ def dial(frame):
     """Draws the icon of a call that starts: a computer with an amber
     screen, and frame + 1 signal arcs."""
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    computer(img, 0, 4, AMBER, GLARE_AMBER)
+    computer(img, 0, 2, AMBER, GLARE_AMBER)
     for arc in ARCS[:frame + 1]:
         for p in arc:
             img.putpixel(p, AMBER)

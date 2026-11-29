@@ -5,11 +5,11 @@
  * tray.cpp - the icon of the app in the notification area (the tray).
  *            The icon shows the call stage:
  *              - No call: the app icon (the D-Modem logo).
- *              - A call starts (dialling, ringing, answering): a
- *                computer with signal arcs, in an animation.
- *              - A call is connected: two computers. The back computer
- *                lights when data goes out. The front computer lights
- *                when data comes in.
+ *              - A call starts (dialling, ringing, answering): a CRT
+ *                monitor with signal arcs, in an animation.
+ *              - A call is connected: two CRT monitors. The back
+ *                monitor lights when data goes out. The front monitor
+ *                lights when data comes in.
  *            The tip of the icon is the text of the status bar. A click
  *            on the icon shows the main window.
  *
