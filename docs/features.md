@@ -3,6 +3,7 @@
 This page gives the details of the pages and menus of the app. The
 [README](../README.md) gives a summary.
 
+- **Splash**: when the app starts, a splash shows for 4 seconds. The D-Modem logo and a block of text move in from the right edge in 1.5 seconds. The text shows the version, the build date and the copyright. Click the splash or push a key to close it. To start the app with no splash, use `-nosplash` on the command line (for example, `dmodem.exe -nosplash` on Windows, or `dmodem-win32 -nosplash` on Linux). Refer to "The start-up splash" in [Design](design.md)
 - **Remote**: log in to a server by SSH, Telnet or rlogin, in a separate terminal. SSH is built in, on libssh: it uses the keys, agent, config and known hosts of OpenSSH. It can use or import the `.ppk` keys of PuTTY. It uses Pageant on Windows, and an ssh-agent on Linux and macOS. On Windows 95, SSH needs CryptoAPI (Windows 95 OSR2, or Internet Explorer 3 or later)
 - **Terminal types**: the two terminals use the emulator of the D-Modem app, ported to C:
   xterm, the VT52 to VT525 of DEC, ANSI-BBS (with Avatar, RIPscrip and Amiga ANSI),

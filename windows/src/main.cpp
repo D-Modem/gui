@@ -306,7 +306,7 @@ static void layout()
 static void about()
 {
 	MessageBox(app.main,
-		   "D-Modem 1.0.0\r\n\r\n"
+		   "D-Modem " DMODEM_GUI_VERSION "\r\n\r\n"
 		   "The front panel of D-Modem, the open V.92 softmodem.\r\n"
 		   "https://github.com/D-Modem/gui\r\n\r\n"
 		   "Copyright (C) 2026 D-Modem Authors. AGPL-3.0-only.",
@@ -592,6 +592,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
 {
 	(void)prev;
 	(void)cmd;
+	/* (the whole command line: the picolibc start-up code gives no
+	   cmd) */
+	bool splash = splash_wanted(GetCommandLineA());
 	app.inst = inst;
 	InitCommonControls();
 	WSADATA wsa;
@@ -636,7 +639,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
 				NULL, inst, NULL);
 	if (!w)
 		return 1;
+	/* the splash shows before the main window, which is ready
+	   behind it */
+	if (splash)
+		splash_show(inst);
 	ShowWindow(w, show);
+	if (splash)
+		SetForegroundWindow(w);
 	UpdateWindow(w);
 	/* a modem that is set up starts at once */
 	if (app.cfg.line != LINE_DMODEMD || config_sip_ready(&app.cfg) ||

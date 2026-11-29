@@ -23,6 +23,46 @@ test (`core/test`, which CI runs with ASan and UBSan).
 | `dmc_net` | Telnet (option negotiation, terminal type, window size) and rlogin (the handshake, and the window size on the urgent request of the server), for the Remote page |
 | `dmc_daemon_*` | It reads the text that dmodemd prints when it starts: the device that it made, or its error |
 
+## The start-up splash
+
+`windows/src/splash.cpp` shows the splash. `WinMain` makes the main window
+first, but it does not show it. Then it shows the splash. When the splash
+closes, `WinMain` shows the main window. Thus the main window is ready when
+the splash closes.
+
+- The splash is a `WS_POPUP` window, 480 x 280 pixels, at the center of
+  the screen. It stays on top of the other windows. It has the raised 3D
+  edge of a Windows 95 window.
+- The splash uses the colors of the user's scheme, as the rest of the app
+  does: the button face color (`COLOR_BTNFACE`) for the background, and
+  the button text color (`COLOR_BTNTEXT`) for the text.
+- The logo has the mark of D-Modem/brand, the word "D-Modem" in Source
+  Code Pro ExtraBold Italic, and a rainbow pencil line under the word. The
+  logo is in two bitmaps, 400 x 120 pixels, 24-bit: the logo on black
+  (`windows/res/splash-k.bmp`, `IDB_SPLASH_K`) and the logo on white
+  (`windows/res/splash-w.bmp`, `IDB_SPLASH_W`). When the splash opens,
+  the app mixes the two bitmaps with the button face color. For each
+  channel of each pixel, the result is `k + (w - k) * face / 255`. Thus
+  the logo has a transparent background on each color scheme. The app
+  does not use an alpha blend function, so this works on Windows 95 and
+  on each target of clang-retro MFC.
+- The app draws the text at run time: `DMODEM_GUI_VERSION` (`app.h`),
+  the date of the build (`__DATE__`) and the copyright. The font is the
+  dialog font of the system. The version line is bold.
+- A 15 ms timer moves the logo and the text from the right edge to their
+  positions in 1.5 s, with an ease-out curve. The app draws each frame in
+  a memory bitmap first, and then copies the frame to the window. Thus
+  the motion does not flicker.
+- The splash closes at 4 s, or when the user clicks it or pushes a key.
+- `-nosplash` (or `/nosplash`) on the command line stops the splash. The
+  app reads the full command line (`GetCommandLineA`), because the
+  picolibc start-up code does not give the command line to `WinMain`.
+
+To make the two bitmaps again after a change to `assets/splash.svg`,
+install Source Code Pro (ExtraBold Italic), then do these commands:
+
+    node tools/splash.js && python3 tools/splash.py
+
 ## Where the settings come from
 
 The core of dmodemd has one settings model (`Config::model`). This model

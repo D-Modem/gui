@@ -103,6 +103,7 @@ add_custom_command(OUTPUT "${APP_RES_CPP}"
           ${Python3_EXECUTABLE} "${CLANG_RETRO_MFC}/port/tools/res2cpp.py"
           -I "${_win}/src" -I "${_win}/res" "${_win}/res/app.rc" -o "${APP_RES_CPP}"
   DEPENDS "${_win}/res/app.rc" "${_win}/res/app.manifest" "${_win}/res/dmodem.ico"
+          "${_win}/res/splash-k.bmp" "${_win}/res/splash-w.bmp"
           "${_win}/src/resource.h"
   COMMENT "Converting app.rc to C++"
   VERBATIM)
