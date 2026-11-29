@@ -10,8 +10,9 @@
 
 IDI_APP ICON "dmodem.ico"
 
-/* the logo of the start-up splash (splash.cpp) */
-IDB_SPLASH BITMAP "splash.bmp"
+/* the logo of the start-up splash, on black and on white (splash.cpp) */
+IDB_SPLASH_K BITMAP "splash-k.bmp"
+IDB_SPLASH_W BITMAP "splash-w.bmp"
 
 /* visual styles from Windows XP on (Windows 9x ignores it) */
 1 24 "app.manifest"

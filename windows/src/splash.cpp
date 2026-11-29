@@ -10,11 +10,18 @@
  *              splash closes at 4 s, or at a click or a key press.
  *              "-nosplash" on the command line skips it (main.cpp).
  *
- *              The logo is one bitmap (res/splash.bmp, IDB_SPLASH),
- *              drawn on the background colour of the splash.  The
+ *              The splash uses the colours of the user's scheme (the
+ *              button face and the button text), as the rest of the
+ *              app does.  The logo is in two bitmaps: on black
+ *              (res/splash-k.bmp) and on white (res/splash-w.bmp).
+ *              The difference of the two gives the transparency of
+ *              each pixel, so the logo is mixed with the button face
+ *              colour one time, when the splash opens.  This needs no
+ *              alpha blend function, so it works on Windows 95.  The
  *              text is drawn at run time.  Each frame is drawn in a
  *              memory bitmap first, so the motion does not flicker.
  */
+#include <stdlib.h>
 #include <string.h>
 
 #include "app.h"
@@ -24,19 +31,12 @@
 enum {
 	SPLASH_W = 480, SPLASH_H = 280,
 	LOGO_X = 34, LOGO_Y = 48, LOGO_W = 400, LOGO_H = 120,
-	TEXT_X = 48, TEXT_Y = 186, TEXT_LINE = 17,
+	TEXT_X = 48, TEXT_Y = 186,
 	FLY_MS = 1500, END_MS = 4000, TICK_MS = 15
 };
 
-/* the colours of the brand: background, text, dim text, the dots */
-#define SPLASH_BG   RGB(0x0a, 0x0f, 0x1c)
-#define SPLASH_INK  RGB(0xe8, 0xf0, 0xff)
-#define SPLASH_DIM  RGB(0x7f, 0x8b, 0xab)
-#define SPLASH_DOT  RGB(0x23, 0x0f, 0x1c)
-
 static struct {
 	HBITMAP logo;
-	HFONT font;
 	DWORD start;
 	bool done;
 	char date[16];
@@ -88,17 +88,9 @@ static void splash_build_date(char *out, int n)
 static void splash_draw(HDC dc, DWORD ms)
 {
 	RECT r = { 0, 0, SPLASH_W, SPLASH_H };
-	HBRUSH bg = CreateSolidBrush(SPLASH_BG);
+	HBRUSH bg = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
 	FillRect(dc, &r, bg);
 	DeleteObject(bg);
-	/* a faint grid of dots, as on the D-Modem banners */
-	for (int y = 12; y < SPLASH_H; y += 24)
-		for (int x = 12; x < SPLASH_W; x += 24) {
-			SetPixel(dc, x, y, SPLASH_DOT);
-			SetPixel(dc, x + 1, y, SPLASH_DOT);
-			SetPixel(dc, x, y + 1, SPLASH_DOT);
-			SetPixel(dc, x + 1, y + 1, SPLASH_DOT);
-		}
 
 	if (sp.logo) {
 		HDC mem = CreateCompatibleDC(dc);
@@ -119,14 +111,73 @@ static void splash_draw(HDC dc, DWORD ms)
 		"AGPL-3.0-only"
 	};
 	int x = TEXT_X + splash_offset(TEXT_X, ms);
-	HGDIOBJ oldf = SelectObject(dc, sp.font ? sp.font : app.mono_font);
+	/* the dialog font of the system; the version line is bold */
+	HGDIOBJ oldf = SelectObject(dc, app.font);
+	TEXTMETRIC tm;
+	GetTextMetrics(dc, &tm);
+	int line = tm.tmHeight + tm.tmExternalLeading + 2;
 	SetBkMode(dc, TRANSPARENT);
+	SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
 	for (int i = 0; i < 4; i++) {
-		SetTextColor(dc, i == 0 ? SPLASH_INK : SPLASH_DIM);
-		TextOut(dc, x, TEXT_Y + i * TEXT_LINE, lines[i],
+		SelectObject(dc, i == 0 ? app.bold_font : app.font);
+		TextOut(dc, x, TEXT_Y + i * line, lines[i],
 			(int)strlen(lines[i]));
 	}
 	SelectObject(dc, oldf);
+	/* the raised 3D edge of a Windows 95 window */
+	DrawEdge(dc, &r, EDGE_RAISED, BF_RECT);
+}
+
+/*
+ * splash_logo - Load the logo on black and on white, and return one
+ * bitmap of the logo on the colour bg.  Each channel of a pixel is
+ * k + (w - k) * bg / 255, where k and w are the channel on black and
+ * on white.  Return NULL when a bitmap does not load.
+ */
+static HBITMAP splash_logo(HINSTANCE inst, COLORREF bg)
+{
+	HBITMAP k = LoadBitmap(inst, MAKEINTRESOURCE(IDB_SPLASH_K));
+	HBITMAP w = LoadBitmap(inst, MAKEINTRESOURCE(IDB_SPLASH_W));
+	int stride = (LOGO_W * 3 + 3) & ~3;
+	unsigned char *pk = (unsigned char *)malloc(stride * LOGO_H);
+	unsigned char *pw = (unsigned char *)malloc(stride * LOGO_H);
+	HBITMAP out = NULL;
+	HDC dc = GetDC(NULL);
+	BITMAPINFO bi;
+	memset(&bi, 0, sizeof(bi));
+	bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+	bi.bmiHeader.biWidth = LOGO_W;
+	bi.bmiHeader.biHeight = LOGO_H;
+	bi.bmiHeader.biPlanes = 1;
+	bi.bmiHeader.biBitCount = 24;
+	bi.bmiHeader.biCompression = BI_RGB;
+	BITMAPINFO bi2 = bi;
+	if (k && w && pk && pw &&
+	    GetDIBits(dc, k, 0, LOGO_H, pk, &bi, DIB_RGB_COLORS) == LOGO_H &&
+	    GetDIBits(dc, w, 0, LOGO_H, pw, &bi2, DIB_RGB_COLORS) == LOGO_H) {
+		/* (a DIB keeps blue, green, red in this order) */
+		int b[3] = { GetBValue(bg), GetGValue(bg), GetRValue(bg) };
+		for (int y = 0; y < LOGO_H; y++)
+			for (int x = 0; x < LOGO_W * 3; x++) {
+				int i = y * stride + x;
+				int d = pw[i] - pk[i];
+				if (d < 0)
+					d = 0;
+				int v = pk[i] + d * b[x % 3] / 255;
+				pk[i] = (unsigned char)(v > 255 ? 255 : v);
+			}
+		out = CreateCompatibleBitmap(dc, LOGO_W, LOGO_H);
+		if (out)
+			SetDIBits(dc, out, 0, LOGO_H, pk, &bi, DIB_RGB_COLORS);
+	}
+	ReleaseDC(NULL, dc);
+	free(pk);
+	free(pw);
+	if (k)
+		DeleteObject(k);
+	if (w)
+		DeleteObject(w);
+	return out;
 }
 
 /*
@@ -222,16 +273,7 @@ void splash_show(HINSTANCE inst)
 {
 	memset(&sp, 0, sizeof(sp));
 	splash_build_date(sp.date, sizeof(sp.date));
-	sp.logo = LoadBitmap(inst, MAKEINTRESOURCE(IDB_SPLASH));
-	HDC sdc = GetDC(NULL);
-	int h = -MulDiv(11, GetDeviceCaps(sdc, LOGPIXELSY), 96);
-	ReleaseDC(NULL, sdc);
-	const char *faces[] = { "Lucida Console", "Courier New" };
-	for (int i = 0; i < 2 && !sp.font; i++)
-		sp.font = CreateFont(h, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-				     DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-				     CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY,
-				     FIXED_PITCH | FF_MODERN, faces[i]);
+	sp.logo = splash_logo(inst, GetSysColor(COLOR_BTNFACE));
 
 	WNDCLASS wc;
 	memset(&wc, 0, sizeof(wc));
@@ -266,8 +308,5 @@ void splash_show(HINSTANCE inst)
 	}
 	if (sp.logo)
 		DeleteObject(sp.logo);
-	if (sp.font)
-		DeleteObject(sp.font);
 	sp.logo = NULL;
-	sp.font = NULL;
 }

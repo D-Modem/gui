@@ -31,16 +31,24 @@ closes, `WinMain` shows the main window. Thus the main window is ready when
 the splash closes.
 
 - The splash is a `WS_POPUP` window, 480 x 280 pixels, at the center of
-  the screen. It stays on top of the other windows.
-- The logo is one bitmap: `windows/res/splash.bmp` (`IDB_SPLASH`), 400 x
-  120 pixels, 24-bit. It has the mark of D-Modem/brand, the word "D-Modem"
-  in Source Code Pro ExtraBold Italic, and a rainbow pencil line under the
-  word. The background of the bitmap is the background color of the
-  splash (`#0a0f1c`). Thus the app does not need transparency, and the
-  bitmap works on Windows 95 and on each target of clang-retro MFC.
+  the screen. It stays on top of the other windows. It has the raised 3D
+  edge of a Windows 95 window.
+- The splash uses the colors of the user's scheme, as the rest of the app
+  does: the button face color (`COLOR_BTNFACE`) for the background, and
+  the button text color (`COLOR_BTNTEXT`) for the text.
+- The logo has the mark of D-Modem/brand, the word "D-Modem" in Source
+  Code Pro ExtraBold Italic, and a rainbow pencil line under the word. The
+  logo is in two bitmaps, 400 x 120 pixels, 24-bit: the logo on black
+  (`windows/res/splash-k.bmp`, `IDB_SPLASH_K`) and the logo on white
+  (`windows/res/splash-w.bmp`, `IDB_SPLASH_W`). When the splash opens,
+  the app mixes the two bitmaps with the button face color. For each
+  channel of each pixel, the result is `k + (w - k) * face / 255`. Thus
+  the logo has a transparent background on each color scheme. The app
+  does not use an alpha blend function, so this works on Windows 95 and
+  on each target of clang-retro MFC.
 - The app draws the text at run time: `DMODEM_GUI_VERSION` (`app.h`),
-  the date of the build (`__DATE__`) and the copyright. The font is Lucida
-  Console. If Lucida Console is not available, the font is Courier New.
+  the date of the build (`__DATE__`) and the copyright. The font is the
+  dialog font of the system. The version line is bold.
 - A 15 ms timer moves the logo and the text from the right edge to their
   positions in 1.5 s, with an ease-out curve. The app draws each frame in
   a memory bitmap first, and then copies the frame to the window. Thus
@@ -50,8 +58,8 @@ the splash closes.
   app reads the full command line (`GetCommandLineA`), because the
   picolibc start-up code does not give the command line to `WinMain`.
 
-To make the bitmap again after a change to `assets/splash.svg`, install
-Source Code Pro (ExtraBold Italic), then do these commands:
+To make the two bitmaps again after a change to `assets/splash.svg`,
+install Source Code Pro (ExtraBold Italic), then do these commands:
 
     node tools/splash.js && python3 tools/splash.py
 

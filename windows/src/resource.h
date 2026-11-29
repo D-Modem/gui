@@ -9,7 +9,8 @@
 
 #define IDI_APP         1
 #define IDR_MENU        100
-#define IDB_SPLASH      101     /* the logo of the start-up splash */
+#define IDB_SPLASH_K    101     /* the logo of the splash, on black */
+#define IDB_SPLASH_W    102     /* the logo of the splash, on white */
 
 #define IDM_LINE        200
 #define IDM_START       201
