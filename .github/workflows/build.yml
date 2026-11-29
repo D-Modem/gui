@@ -300,9 +300,10 @@ jobs:
   # clang-retro MFC (cmake/macosx-legacy.cmake). All of it builds on
   # Linux: clang of clang-retro/llvm (its llvm-prebuilt release, which
   # has emulated TLS for 10.4), the macosx10.4 sysroot of dos-sdk (libc++
-  # and Apple's MacOSX10.4u.sdk, under Apple's license), and Apple's ld64
-  # and ar for PowerPC (dos-sdk's scripts/build-cctools-ppc.sh, kept in
-  # the cache).
+  # and the builtins), the Mac OS X 10.4 SDK of clang-retro/macosx-sdk
+  # (built from its main branch: stub libraries, start files and
+  # headers, with no file from Apple), and ld64 and ar for PowerPC
+  # (dos-sdk's scripts/build-cctools-ppc.sh, kept in the cache).
   winport-macosx-legacy:
     name: Windows app on Mac OS X 10.4 and later (PowerPC and i386), the modem built in
     runs-on: ubuntu-24.04
@@ -321,6 +322,10 @@ jobs:
         with:
           repository: clang-retro/dos-sdk
           path: dos-sdk
+      - uses: actions/checkout@v4
+        with:
+          repository: clang-retro/macosx-sdk
+          path: macosx-sdk
       - name: Packages
         run: |
           sudo apt-get update
@@ -337,7 +342,7 @@ jobs:
           rm llvm.tar.zst
           "$RUNNER_TEMP/llvm/bin/clang" --version | head -1
           echo "MACOSX_LEGACY_LLVM=$RUNNER_TEMP/llvm" >> "$GITHUB_ENV"
-      - name: The macosx10.4 sysroot (libc++ and MacOSX10.4u.sdk)
+      - name: The macosx10.4 sysroot (libc++ and the builtins)
         run: |
           sh dos-sdk/packaging/get-toolchain.sh -s macosx10.4 "$RUNNER_TEMP/sysroots"
           echo "MACOSX_LEGACY_SYSROOT=$RUNNER_TEMP/sysroots/macosx10.4" >> "$GITHUB_ENV"
@@ -351,6 +356,12 @@ jobs:
         run: |
           PREFIX="$RUNNER_TEMP/cctools-ppc" SRC="$RUNNER_TEMP/cctools-port" \
             sh dos-sdk/scripts/build-cctools-ppc.sh > cctools.log 2>&1 || { tail -50 cctools.log; exit 1; }
+      - name: The Mac OS X 10.4 SDK (clang-retro/macosx-sdk)
+        run: |
+          PATH="$RUNNER_TEMP/cctools-ppc/bin:$PATH" CLANG="$MACOSX_LEGACY_LLVM/bin/clang" \
+            OUT="$RUNNER_TEMP/macosx-sdk" sh macosx-sdk/build-sysroot.sh 10.4
+          test -f "$RUNNER_TEMP/macosx-sdk/macosx10.4/usr/lib/crt1.o"
+          echo "MACOSX_LEGACY_SDK=$RUNNER_TEMP/macosx-sdk/macosx10.4" >> "$GITHUB_ENV"
       - name: Build (PowerPC and i386)
         run: |
           export MACOSX_LEGACY_CCTOOLS="$RUNNER_TEMP/cctools-ppc"
