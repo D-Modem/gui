@@ -165,6 +165,8 @@ elseif(HAIKU)
   # the sockets; libbsd: dl_iterate_phdr. libroot has the rest, dlopen
   # and the threads too.)
   target_link_libraries(dmodem-win32 PRIVATE be media translation device network bsd)
+  # (on Haiku, the program is dmodem: build/haiku/winport/dmodem)
+  set_target_properties(dmodem-win32 PROPERTIES OUTPUT_NAME "dmodem")
 else()
   target_link_libraries(dmodem-win32 PRIVATE dl pthread)
 endif()

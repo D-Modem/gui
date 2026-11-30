@@ -391,13 +391,13 @@ jobs:
             -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc"
           cmake --build build --target dmodem-win32
       - name: The built-in modem is in the app
-        run: llvm-nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
+        run: llvm-nm build/winport/dmodem | grep -q dmodem_embed_start
       - name: Package
-        run: tar -C build/winport -czf dmodem-win32-haiku-x86_64.tar.gz dmodem-win32
+        run: tar -C build/winport -czf dmodem-haiku-x86_64.tar.gz dmodem
       - uses: actions/upload-artifact@v4
         with:
-          name: dmodem-win32-haiku
-          path: dmodem-win32-haiku-x86_64.tar.gz
+          name: dmodem-haiku
+          path: dmodem-haiku-x86_64.tar.gz
 
   # The app for Mac OS X 10.4 (Tiger) and later, PowerPC and Intel
   # (i386), as one fat program, over the Mac OS X 10.0-10.5 port of
