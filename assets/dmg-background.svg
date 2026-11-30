@@ -33,7 +33,7 @@
 <text x="266" y="98" font-family="'JetBrains Mono', monospace" font-weight="800" font-style="italic" font-size="46" fill="#0a0f1c">D-Modem</text>
 </g>
 <!-- one box behind the two icons, their labels and the arrow -->
-<rect x="80" y="176" width="480" height="182" rx="22" fill="#ffffff" fill-opacity="0.85" stroke="#5b6785" stroke-opacity="0.35" stroke-width="1.5" filter="url(#shadow)"/>
+<rect x="80" y="176" width="480" height="182" rx="22" fill="#dbe8ff" fill-opacity="0.75" stroke="#5b6785" stroke-opacity="0.35" stroke-width="1.5" filter="url(#shadow)"/>
 <g fill="none" stroke="#5b6785" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
   <path d="M276,260 H364"/>
   <path d="M344,242 L366,260 L344,278"/>
