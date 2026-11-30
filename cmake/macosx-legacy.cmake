@@ -1,5 +1,5 @@
 # CMake toolchain file for Mac OS X 10.4 (Tiger) and later, on 32-bit
-# PowerPC or 32-bit Intel. It builds the Windows app (winport/) over the
+# PowerPC or 32-bit Intel, or for Mac OS X 10.0 and later on PowerPC. It builds the Windows app (winport/) over the
 # Mac OS X 10.0-10.5 port of clang-retro MFC, on Linux.
 #
 #     cmake -S . -B build/ppc -DCMAKE_TOOLCHAIN_FILE=cmake/macosx-legacy.cmake \
@@ -17,10 +17,14 @@
 #                          the builtins, and MacOSX10.4.sdk in it
 #   MACOSX_LEGACY_CCTOOLS  Apple's ld64 and ar for PowerPC
 #                          (dos-sdk's scripts/build-cctools-ppc.sh)
-# This is optional:
-#   MACOSX_LEGACY_SDK      the Mac OS X 10.4 SDK: a 10.4 sysroot of
+# These are optional:
+#   MACOSX_LEGACY_VERSION  the oldest Mac OS X version: 10.4 (default) or
+#                          10.0 (PowerPC only). For 10.0, MACOSX_LEGACY_SYSROOT
+#                          is the macosx10.0 sysroot of dos-sdk: libc++ for
+#                          10.0, and MacOSX10.0.sdk with libc99 in it.
+#   MACOSX_LEGACY_SDK      the Mac OS X SDK of that version: a sysroot of
 #                          clang-retro/macosx-sdk (build-sysroot.sh 10.4).
-#                          Default: MACOSX_LEGACY_SYSROOT/MacOSX10.4.sdk.
+#                          Default: MACOSX_LEGACY_SYSROOT/MacOSX<version>.sdk.
 # The environment variables of the same names also set them.
 set(CMAKE_SYSTEM_NAME Darwin)
 set(CMAKE_SYSTEM_VERSION 8.0)
@@ -37,27 +41,41 @@ foreach(_v ARCH LLVM SYSROOT CCTOOLS)
   set(ENV{MACOSX_LEGACY_${_v}} "${MACOSX_LEGACY_${_v}}")
 endforeach()
 # (try_compile projects see these)
+if(NOT MACOSX_LEGACY_VERSION AND DEFINED ENV{MACOSX_LEGACY_VERSION})
+  set(MACOSX_LEGACY_VERSION "$ENV{MACOSX_LEGACY_VERSION}")
+endif()
+if(NOT MACOSX_LEGACY_VERSION)
+  set(MACOSX_LEGACY_VERSION 10.4)
+endif()
+if(NOT MACOSX_LEGACY_VERSION MATCHES "^10\\.[04]$")
+  message(FATAL_ERROR "MACOSX_LEGACY_VERSION is 10.0 or 10.4, not ${MACOSX_LEGACY_VERSION}")
+endif()
+if(MACOSX_LEGACY_VERSION STREQUAL "10.0" AND NOT MACOSX_LEGACY_ARCH STREQUAL "powerpc")
+  message(FATAL_ERROR "Mac OS X 10.0 is for PowerPC only (MACOSX_LEGACY_ARCH=powerpc)")
+endif()
+set(MACOSX_LEGACY_VERSION "${MACOSX_LEGACY_VERSION}" CACHE STRING "" FORCE)
+set(ENV{MACOSX_LEGACY_VERSION} "${MACOSX_LEGACY_VERSION}")
 if(NOT MACOSX_LEGACY_SDK AND DEFINED ENV{MACOSX_LEGACY_SDK})
   set(MACOSX_LEGACY_SDK "$ENV{MACOSX_LEGACY_SDK}")
 endif()
 if(NOT MACOSX_LEGACY_SDK)
-  set(MACOSX_LEGACY_SDK "${MACOSX_LEGACY_SYSROOT}/MacOSX10.4.sdk")
+  set(MACOSX_LEGACY_SDK "${MACOSX_LEGACY_SYSROOT}/MacOSX${MACOSX_LEGACY_VERSION}.sdk")
 endif()
 if(NOT EXISTS "${MACOSX_LEGACY_SDK}/usr/lib/crt1.o")
-  message(FATAL_ERROR "MACOSX_LEGACY_SDK (${MACOSX_LEGACY_SDK}) is not a Mac OS X 10.4 SDK: it has no usr/lib/crt1.o")
+  message(FATAL_ERROR "MACOSX_LEGACY_SDK (${MACOSX_LEGACY_SDK}) is not a Mac OS X SDK: it has no usr/lib/crt1.o")
 endif()
 set(MACOSX_LEGACY_SDK "${MACOSX_LEGACY_SDK}" CACHE STRING "" FORCE)
 set(ENV{MACOSX_LEGACY_SDK} "${MACOSX_LEGACY_SDK}")
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES
   MACOSX_LEGACY_ARCH MACOSX_LEGACY_LLVM MACOSX_LEGACY_SYSROOT MACOSX_LEGACY_CCTOOLS
-  MACOSX_LEGACY_SDK)
+  MACOSX_LEGACY_SDK MACOSX_LEGACY_VERSION)
 
 set(CMAKE_SYSTEM_PROCESSOR ${MACOSX_LEGACY_ARCH})
-set(MACOSX_LEGACY_TARGET "${MACOSX_LEGACY_ARCH}-apple-macosx10.4")
+set(MACOSX_LEGACY_TARGET "${MACOSX_LEGACY_ARCH}-apple-macosx${MACOSX_LEGACY_VERSION}")
 set(_cct "${MACOSX_LEGACY_CCTOOLS}/bin/powerpc-apple-darwin8-")
 
 set(CMAKE_OSX_SYSROOT "${MACOSX_LEGACY_SDK}")
-set(CMAKE_OSX_DEPLOYMENT_TARGET 10.4)
+set(CMAKE_OSX_DEPLOYMENT_TARGET ${MACOSX_LEGACY_VERSION})
 set(CMAKE_OSX_ARCHITECTURES "")
 # ld64 cannot read the symbol table that llvm-ar writes for PowerPC
 set(CMAKE_AR "${_cct}ar")
@@ -99,6 +117,20 @@ else()
   set(_rt "${MACOSX_LEGACY_SYSROOT}/lib/darwin/libclang_rt.osx.a")
 endif()
 set(_ld "-fuse-ld=${_cct}ld -nostdlib++ -L${MACOSX_LEGACY_SYSROOT}/lib -lc++ -lc++abi -lunwind ${_rt}")
+# (10.0: libc99 of the SDK, the C99 and POSIX functions that 10.0 to 10.2
+# do not have, after libc++. A flat namespace, because the frameworks of
+# 10.0 do not export the symbols of the libraries that they use.)
+if(MACOSX_LEGACY_VERSION STREQUAL "10.0")
+  # (clang links libcc_dynamic for 10.0 to 10.3 unless its resource
+  # directory has the builtins: copy MACOSX_LEGACY_SYSROOT/lib/darwin/*
+  # into <resource dir>/lib/darwin)
+  execute_process(COMMAND "${MACOSX_LEGACY_LLVM}/bin/clang" -print-resource-dir
+    OUTPUT_VARIABLE _res OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT EXISTS "${_res}/lib/darwin/libclang_rt.ppc_osx.a")
+    message(FATAL_ERROR "Mac OS X 10.0: copy ${MACOSX_LEGACY_SYSROOT}/lib/darwin/libclang_rt.ppc_osx.a into ${_res}/lib/darwin")
+  endif()
+  string(APPEND _ld " -L${MACOSX_LEGACY_SDK}/usr/local/lib -lc99 -lobjc -Wl,-flat_namespace")
+endif()
 # (a program exports no symbols of libc++: on i386, ld64 stops at a
 # pointer difference to a global weak symbol, such as std::to_string's
 # to __itoa::__pow10_32 in the libc++ of the sysroot, when another object

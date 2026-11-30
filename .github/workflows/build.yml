@@ -211,10 +211,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # (the oldest macOS: 11 on Apple silicon; 10.13 on Intel, for
+          # the Intel Macs that cannot run the i386 part of the Mac OS X
+          # 10.4 build, macOS 10.15 and later)
           - arch: arm64
             artifact: dmodem-win32-macos
+            min: "11.0"
           - arch: x86_64
             artifact: dmodem-win32-macos-x86_64
+            min: "10.13"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -231,12 +236,20 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc" \
             -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.min }} \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           cmake --build build --target dmodem-win32 -j"$(sysctl -n hw.ncpu)"
       - name: The app is for ${{ matrix.arch }} only
         run: |
           lipo -archs build/winport/dmodem-win32
           test "$(lipo -archs build/winport/dmodem-win32)" = "${{ matrix.arch }}"
+      - name: The app is for macOS ${{ matrix.min }} and later
+        run: |
+          vtool -show-build build/winport/dmodem-win32
+          # (LC_BUILD_VERSION gives "minos", LC_VERSION_MIN_MACOSX of a
+          # program for 10.13 "version")
+          vtool -show-build build/winport/dmodem-win32 > build-version.txt
+          grep -Eq "(minos|version) ${{ matrix.min }}$" build-version.txt
       - name: The built-in modem is in the app
         run: nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
       - name: Library tests
@@ -249,6 +262,44 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: dmodem-win32-macos-${{ matrix.arch }}.tar.gz
+
+  # One program for arm64 and x86_64 (macOS 11 and later): the two
+  # programs of winport-macos, joined with lipo
+  winport-macos-universal:
+    name: Windows app on macOS (arm64 and x86_64 in one program)
+    needs: winport-macos
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmodem-win32-macos
+          path: arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmodem-win32-macos-x86_64
+          path: x86_64
+      - name: Join the two programs
+        run: |
+          mkdir -p a x out
+          tar -xzf arm64/dmodem-win32-macos-arm64.tar.gz -C a
+          tar -xzf x86_64/dmodem-win32-macos-x86_64.tar.gz -C x
+          lipo -create a/dmodem-win32 x/dmodem-win32 -output out/dmodem-win32
+          lipo -archs out/dmodem-win32
+          for arch in arm64 x86_64; do
+            lipo out/dmodem-win32 -verify_arch $arch
+            # (to a file: grep -q ends the pipe before nm ends)
+            nm -arch $arch out/dmodem-win32 > syms-$arch.txt
+            grep -q dmodem_embed_start syms-$arch.txt
+          done
+          # (the arm64 part keeps the signature of its linker: arm64
+          # needs one. The x86_64 part has none.)
+          codesign --verify --arch arm64 out/dmodem-win32
+      - name: Package
+        run: tar -C out -czf dmodem-win32-macos-universal.tar.gz dmodem-win32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmodem-win32-macos-universal
+          path: dmodem-win32-macos-universal.tar.gz
 
   # The app for Haiku (x86_64), cross-built on Linux with the runner's
   # clang against a sysroot of Haiku's own packages (D-Modem's
@@ -326,6 +377,11 @@ jobs:
         with:
           repository: clang-retro/macosx-sdk
           path: macosx-sdk
+          # (before its AudioToolbox headers, macosx-sdk#60: they mark the
+          # AudioQueue functions unavailable before 10.5, and clang-retro
+          # MFC's audio_coreaudio.cpp then does not compile for 10.4.
+          # Remove this line when MFC builds with them.)
+          ref: 7a863a49c65dd9f09be4015c79358f916deb429d
       - name: Packages
         run: |
           sudo apt-get update

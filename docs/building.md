@@ -50,7 +50,13 @@ its icon and the firmware of the MultiTech MT9234MU (`firmware/`).
 On macOS, the app is for the architecture of the Mac. To build the app
 for an Intel Mac on a Mac with Apple silicon, add
 `-DCMAKE_OSX_ARCHITECTURES=x86_64` to the first command. Set one
-architecture only. The app cannot be a universal binary.
+architecture only. To make one program for both, build the app for
+arm64 and for x86_64, then join the two programs:
+
+    lipo -create build-arm64/winport/dmodem-win32 build-x86_64/winport/dmodem-win32 \
+        -output dmodem-win32
+
+The nightly has this program (`dmodem-win32-macos-universal.tar.gz`).
 
 ## Haiku
 
@@ -91,6 +97,16 @@ Then join the two programs into one fat program:
 
     $MACOSX_LEGACY_CCTOOLS/bin/powerpc-apple-darwin8-lipo -create \
         build/powerpc/winport/dmodem-win32 build/i386/winport/dmodem-win32 -output dmodem-win32
+
+Mac OS X 10.0 on PowerPC is not complete yet. To try it, set
+`MACOSX_LEGACY_VERSION=10.0`, `MACOSX_LEGACY_SYSROOT` to the `macosx10.0`
+sysroot of dos-sdk (libc++ for 10.0), and `MACOSX_LEGACY_SDK` to a 10.0
+sysroot of clang-retro/macosx-sdk with libc99 in it
+(`scripts/build-c99-macosx.sh` of dos-sdk). Copy
+`lib/darwin/libclang_rt.ppc_osx.a` of the dos-sdk sysroot into
+`lib/darwin` of the resource directory of clang
+(`clang -print-resource-dir`). The link stops because the C library of
+10.0 does not have some functions.
 
 `cmake/macosx-legacy/` has the fixes for headers of the 10.4 SDK
 (`time.h`, `signal.h` and `net/if.h`). The built-in modem needs D-Modem

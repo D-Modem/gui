@@ -17,8 +17,7 @@ When `main` has no new commits, the release does not change.
 | Windows 98 SE, ME, 2000 and later | [`dmodem-win98.exe`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win98.exe) | The app with the built-in modem, on `msvcrt.dll`. |
 | Windows 7 and later | [`dmodem-win7.exe`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win7.exe) | The app with the built-in modem. |
 | Linux, x86_64 (X11) | [`dmodem-win32-linux-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-linux-x86_64.tar.gz) | The app on Linux, with the built-in modem. |
-| macOS, arm64 (Apple silicon) | [`dmodem-win32-macos-arm64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos-arm64.tar.gz) | The app on macOS, with the built-in modem. |
-| macOS, x86_64 (Intel Mac) | [`dmodem-win32-macos-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos-x86_64.tar.gz) | The app on macOS, with the built-in modem. |
+| macOS 11 and later on Apple silicon, macOS 10.13 and later on Intel | [`dmodem-win32-macos-universal.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos-universal.tar.gz) | The app on macOS, with the built-in modem. One program for Apple silicon (arm64) and Intel (x86_64). |
 | Mac OS X 10.4 and later, PowerPC and Intel | [`dmodem-win32-macosx10.4.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macosx10.4.tar.gz) | The app with the built-in modem. One program for PowerPC (G3, G4, G5) and Intel (i386). It is not tested on a Mac yet. |
 | Mac OS 9, PowerPC | [`dmodem-win32-macos9.bin`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos9.bin) | The app with the built-in modem, in MacBinary format. It is not tested on a Mac yet. |
 | Haiku R1/beta6 and later, x86_64 | [`dmodem-win32-haiku-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-haiku-x86_64.tar.gz) | The app on Haiku, with the built-in modem. It needs libusb. |
@@ -44,11 +43,10 @@ The result for the file must be `OK`.
 
 ## Install on macOS
 
-1. Download `dmodem-win32-macos-arm64.tar.gz` for a Mac with Apple
-   silicon, or `dmodem-win32-macos-x86_64.tar.gz` for an Intel Mac.
+1. Download `dmodem-win32-macos-universal.tar.gz`. The file is for
+   Macs with Apple silicon and for Intel Macs.
 2. Extract the file. In a terminal, type
-   `tar -xzf dmodem-win32-macos-arm64.tar.gz` (or the name of the x86_64
-   file).
+   `tar -xzf dmodem-win32-macos-universal.tar.gz`.
 3. Remove the quarantine attribute. Type
    `xattr -d com.apple.quarantine dmodem-win32`. The app is not notarized.
 4. Start the app. Type `./dmodem-win32`.

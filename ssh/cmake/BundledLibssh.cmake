@@ -31,7 +31,7 @@ endif()
 # (cmake/macosx-legacy.cmake)
 if(MACOSX_LEGACY_TARGET)
   foreach(_v MACOSX_LEGACY_ARCH MACOSX_LEGACY_LLVM MACOSX_LEGACY_SYSROOT
-      MACOSX_LEGACY_CCTOOLS CLANG_RETRO_MFC)
+      MACOSX_LEGACY_CCTOOLS MACOSX_LEGACY_VERSION CLANG_RETRO_MFC)
     list(APPEND _args -D${_v}=${${_v}})
   endforeach()
 endif()
