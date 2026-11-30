@@ -211,6 +211,13 @@ if(APPLE AND NOT MACOS9_TARGET)
   option(DMODEM_GUI_BUNDLE_DMODEMD
     "Put dmodemd of the D-Modem submodule in the app bundle (Contents/MacOS)" ON)
   if(DMODEM_GUI_BUNDLE_DMODEMD AND TARGET dmodemd)
+    # (Mac OS X 10.4: dmodemd also needs the C library functions that
+    # 10.4 does not have, such as clock_gettime. The app gets them from
+    # libwinport.a; dmodemd, which has no libwinport.a, from their
+    # source file in clang-retro MFC.)
+    if(MACOSX_LEGACY_TARGET)
+      target_sources(dmodemd PRIVATE "${CLANG_RETRO_MFC}/port/src/compat_macosx.cpp")
+    endif()
     add_dependencies(dmodem-win32 dmodemd)
     add_custom_command(TARGET dmodem-win32 POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:dmodemd>"
