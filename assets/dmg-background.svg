@@ -32,9 +32,8 @@
 </g>
 <text x="266" y="98" font-family="'JetBrains Mono', monospace" font-weight="800" font-style="italic" font-size="46" fill="#0a0f1c">D-Modem</text>
 </g>
-<!-- one box behind the two icons and their labels, with a bridge under
-     the arrow between them -->
-<path d="M102,176 H238 A22,22 0 0 1 260,198 V220 A10,10 0 0 0 270,230 H370 A10,10 0 0 0 380,220 V198 A22,22 0 0 1 402,176 H538 A22,22 0 0 1 560,198 V336 A22,22 0 0 1 538,358 H402 A22,22 0 0 1 380,336 V300 A10,10 0 0 0 370,290 H270 A10,10 0 0 0 260,300 V336 A22,22 0 0 1 238,358 H102 A22,22 0 0 1 80,336 V198 A22,22 0 0 1 102,176 Z" fill="#ffffff" fill-opacity="0.85" stroke="#5b6785" stroke-opacity="0.35" stroke-width="1.5" filter="url(#shadow)"/>
+<!-- one box behind the two icons, their labels and the arrow -->
+<rect x="80" y="176" width="480" height="182" rx="22" fill="#ffffff" fill-opacity="0.85" stroke="#5b6785" stroke-opacity="0.35" stroke-width="1.5" filter="url(#shadow)"/>
 <g fill="none" stroke="#5b6785" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
   <path d="M276,260 H364"/>
   <path d="M344,242 L366,260 L344,278"/>
