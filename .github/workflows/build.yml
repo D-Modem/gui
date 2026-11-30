@@ -239,34 +239,44 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=${{ matrix.min }} \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           cmake --build build --target dmodem-win32 -j"$(sysctl -n hw.ncpu)"
-      - name: The app is for ${{ matrix.arch }} only
+      # (the app is a bundle: D-Modem.app, with dmodemd in it too)
+      - name: The app and dmodemd are for ${{ matrix.arch }} only
         run: |
-          lipo -archs build/winport/dmodem-win32
-          test "$(lipo -archs build/winport/dmodem-win32)" = "${{ matrix.arch }}"
+          for f in build/winport/D-Modem.app/Contents/MacOS/*; do
+            echo "$f: $(lipo -archs "$f")"
+            test "$(lipo -archs "$f")" = "${{ matrix.arch }}"
+          done
+          test -x build/winport/D-Modem.app/Contents/MacOS/dmodemd
       - name: The app is for macOS ${{ matrix.min }} and later
         run: |
-          vtool -show-build build/winport/dmodem-win32
+          app=build/winport/D-Modem.app/Contents/MacOS/D-Modem
+          vtool -show-build "$app"
           # (LC_BUILD_VERSION gives "minos", LC_VERSION_MIN_MACOSX of a
           # program for 10.13 "version")
-          vtool -show-build build/winport/dmodem-win32 > build-version.txt
+          vtool -show-build "$app" > build-version.txt
           grep -Eq "(minos|version) ${{ matrix.min }}$" build-version.txt
+          plutil -lint build/winport/D-Modem.app/Contents/Info.plist
+          test "$(plutil -extract LSMinimumSystemVersion raw build/winport/D-Modem.app/Contents/Info.plist)" = "${{ matrix.min }}"
+          test -f build/winport/D-Modem.app/Contents/Resources/dmodem.icns
+          codesign --verify --deep --strict --verbose=2 build/winport/D-Modem.app
       - name: The built-in modem is in the app
-        run: nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
+        run: nm build/winport/D-Modem.app/Contents/MacOS/D-Modem | grep -q dmodem_embed_start
       - name: Library tests
         run: |
           cmake --build build --target dmodemctl_test xfer_test -j"$(sysctl -n hw.ncpu)"
           ctest --test-dir build --output-on-failure -R '^(dmodemctl|xfer)$'
       - name: Package
-        run: tar -C build/winport -czf dmodem-win32-macos-${{ matrix.arch }}.tar.gz dmodem-win32
+        run: tar -C build/winport -czf dmodem-macos-${{ matrix.arch }}.tar.gz D-Modem.app
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: dmodem-win32-macos-${{ matrix.arch }}.tar.gz
+          path: dmodem-macos-${{ matrix.arch }}.tar.gz
 
-  # One program for arm64 and x86_64 (macOS 11 and later): the two
-  # programs of winport-macos, joined with lipo
+  # One app for arm64 and x86_64 (macOS 11 and later): the two bundles
+  # of winport-macos, with their programs joined with lipo, in a disk
+  # image (.dmg) that has a link to the Applications folder
   winport-macos-universal:
-    name: Windows app on macOS (arm64 and x86_64 in one program)
+    name: Windows app on macOS (arm64 and x86_64 in one app bundle, .dmg)
     needs: winport-macos
     runs-on: macos-15
     steps:
@@ -278,28 +288,57 @@ jobs:
         with:
           name: dmodem-win32-macos-x86_64
           path: x86_64
-      - name: Join the two programs
+      - name: Join the two bundles
         run: |
           mkdir -p a x out
-          tar -xzf arm64/dmodem-win32-macos-arm64.tar.gz -C a
-          tar -xzf x86_64/dmodem-win32-macos-x86_64.tar.gz -C x
-          lipo -create a/dmodem-win32 x/dmodem-win32 -output out/dmodem-win32
-          lipo -archs out/dmodem-win32
+          tar -xzf arm64/dmodem-macos-arm64.tar.gz -C a
+          tar -xzf x86_64/dmodem-macos-x86_64.tar.gz -C x
+          # (the arm64 bundle, with each program of Contents/MacOS made
+          # from the two)
+          cp -R a/D-Modem.app out/
+          for f in a/D-Modem.app/Contents/MacOS/*; do
+            n=$(basename "$f")
+            lipo -create "$f" "x/D-Modem.app/Contents/MacOS/$n" \
+              -output "out/D-Modem.app/Contents/MacOS/$n"
+            lipo -archs "out/D-Modem.app/Contents/MacOS/$n"
+            for arch in arm64 x86_64; do
+              lipo "out/D-Modem.app/Contents/MacOS/$n" -verify_arch $arch
+            done
+          done
           for arch in arm64 x86_64; do
-            lipo out/dmodem-win32 -verify_arch $arch
             # (to a file: grep -q ends the pipe before nm ends)
-            nm -arch $arch out/dmodem-win32 > syms-$arch.txt
+            nm -arch $arch out/D-Modem.app/Contents/MacOS/D-Modem > syms-$arch.txt
             grep -q dmodem_embed_start syms-$arch.txt
           done
-          # (the arm64 part keeps the signature of its linker: arm64
-          # needs one. The x86_64 part has none.)
-          codesign --verify --arch arm64 out/dmodem-win32
-      - name: Package
-        run: tar -C out -czf dmodem-win32-macos-universal.tar.gz dmodem-win32
+          # (the bundle's oldest macOS: 10.13, that of the x86_64 part)
+          plutil -replace LSMinimumSystemVersion -string 10.13 out/D-Modem.app/Contents/Info.plist
+      - name: Sign the bundle (ad hoc)
+        run: |
+          # (lipo removes the signatures. An Apple silicon Mac starts no
+          # program with no signature: sign dmodemd, then the bundle.)
+          codesign --force --sign - out/D-Modem.app/Contents/MacOS/dmodemd
+          codesign --force --sign - out/D-Modem.app
+          codesign --verify --deep --strict --verbose=2 out/D-Modem.app
+      - name: Finder can start the app
+        run: |
+          # (open uses Launch Services, as a double-click does: it reads
+          # Info.plist. The app must stay up.)
+          open -n out/D-Modem.app
+          sleep 8
+          pgrep -fl 'D-Modem.app/Contents/MacOS/D-Modem'
+          pkill -f 'D-Modem.app/Contents/MacOS/D-Modem' || true
+      - name: Disk image
+        run: |
+          mkdir dmg
+          cp -R out/D-Modem.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname D-Modem -srcfolder dmg -fs HFS+ -format UDZO \
+            -ov dmodem-macos-universal.dmg
+          hdiutil verify dmodem-macos-universal.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: dmodem-win32-macos-universal
-          path: dmodem-win32-macos-universal.tar.gz
+          path: dmodem-macos-universal.dmg
 
   # The app for Haiku (x86_64), cross-built on Linux with the runner's
   # clang against a sysroot of Haiku's own packages (D-Modem's
@@ -428,25 +467,42 @@ jobs:
               -DDMODEM_GUI_WINPORT=ON
             cmake --build build/$arch --target dmodem-win32
           done
-      - name: The fat program, with the built-in modem for each processor
+      # (the app is a bundle: D-Modem.app, with dmodemd in it too)
+      - name: The fat bundle, with the built-in modem for each processor
         run: |
           cct="$RUNNER_TEMP/cctools-ppc/bin/powerpc-apple-darwin8-"
           mkdir -p out
-          "${cct}lipo" -create build/powerpc/winport/dmodem-win32 build/i386/winport/dmodem-win32 \
-            -output out/dmodem-win32
-          "${cct}lipo" -info out/dmodem-win32
-          for arch in ppc i386; do
-            "${cct}lipo" out/dmodem-win32 -verify_arch $arch
-            "${cct}nm" -arch $arch out/dmodem-win32 | grep -q dmodem_embed_start
+          # (the PowerPC bundle, with each program of Contents/MacOS made
+          # from the two)
+          cp -R build/powerpc/winport/D-Modem.app out/
+          for f in build/powerpc/winport/D-Modem.app/Contents/MacOS/*; do
+            n=$(basename "$f")
+            "${cct}lipo" -create "$f" "build/i386/winport/D-Modem.app/Contents/MacOS/$n" \
+              -output "out/D-Modem.app/Contents/MacOS/$n"
+            "${cct}lipo" -info "out/D-Modem.app/Contents/MacOS/$n"
+            for arch in ppc i386; do
+              "${cct}lipo" "out/D-Modem.app/Contents/MacOS/$n" -verify_arch $arch
+            done
+            # (each part is for Mac OS X 10.4)
+            "${cct}otool" -arch all -l "out/D-Modem.app/Contents/MacOS/$n" |
+              grep -A2 LC_VERSION_MIN_MACOSX | grep -c "version 10.4" | grep -qx 2
           done
-          # (each part is for Mac OS X 10.4)
-          "${cct}otool" -arch all -l out/dmodem-win32 | grep -A2 LC_VERSION_MIN_MACOSX | grep -c "version 10.4" | grep -qx 2
+          test -x out/D-Modem.app/Contents/MacOS/dmodemd
+          for arch in ppc i386; do
+            "${cct}nm" -arch $arch out/D-Modem.app/Contents/MacOS/D-Modem | grep -q dmodem_embed_start
+          done
+          test -f out/D-Modem.app/Contents/Resources/dmodem-legacy.icns
+          python3 -c "import plistlib, sys; p = plistlib.load(open(sys.argv[1], 'rb')); \
+            assert p['CFBundleExecutable'] == 'D-Modem' and p['LSMinimumSystemVersion'] == '10.4.0', p" \
+            out/D-Modem.app/Contents/Info.plist
       - name: Package
-        run: tar -C out -czf dmodem-win32-macosx10.4.tar.gz dmodem-win32
+        # (zip keeps the executable bits: the Finder of Mac OS X 10.4
+        # extracts the file with a double-click)
+        run: cd out && zip -r -y -X ../dmodem-macosx10.4.zip D-Modem.app
       - uses: actions/upload-artifact@v4
         with:
           name: dmodem-win32-macosx-legacy
-          path: dmodem-win32-macosx10.4.tar.gz
+          path: dmodem-macosx10.4.zip
 
   # The Windows app (windows/) on the classic Mac OS (Mac OS 9) on
   # PowerPC, with the modem built in, over the Toolbox backend of

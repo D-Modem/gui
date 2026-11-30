@@ -651,8 +651,10 @@ code is the same as on Windows.
   clang-retro MFC. Use clang. `winport/CMakeLists.txt` builds
   `libwinport.a` with the Makefile of MFC. It converts `app.rc` to C++
   with `port/tools/res2cpp.py` (this needs `llvm-rc`). The app is
-  `winport/dmodem-win32` in the build directory. `windows/sources.cmake`
-  is the list of sources for the two builds.
+  `winport/dmodem-win32` in the build directory. On macOS and on Mac OS
+  X 10.4, the app is the application bundle `winport/D-Modem.app`, with
+  the program `Contents/MacOS/D-Modem`. `windows/sources.cmake` is the
+  list of sources for the two builds.
 - `DMODEM_WINPORT` is defined for this build. The app uses it in these
   locations only:
   - The settings file is in the `CSIDL_APPDATA` folder of the layer
@@ -663,6 +665,8 @@ code is the same as on Windows.
     is version 5, and on Windows the app then uses a COM port by default.
   - dmodemd is `dmodemd` next to the app, or else on the `PATH`. The app
     starts dmodemd only when the built-in modem is off (`builtin=0`).
+    The macOS bundle has `dmodemd` in `Contents/MacOS`, next to the app
+    (`DMODEM_GUI_BUNDLE_DMODEMD`).
 - With the D-Modem submodule, the app has the built-in modem
   (`DMODEM_GUI_EMBED`), as the Windows app on Windows has it. The layer's
   `SOCKET` is a POSIX file descriptor, so `WSAAsyncSelect` works with the

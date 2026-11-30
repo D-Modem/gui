@@ -169,6 +169,78 @@ else()
   target_link_libraries(dmodem-win32 PRIVATE dl pthread)
 endif()
 
+# On macOS and on Mac OS X 10.4, the app is an application bundle,
+# D-Modem.app, that Finder starts:
+#
+#   D-Modem.app/Contents/Info.plist        (data/Info.plist.in)
+#   D-Modem.app/Contents/MacOS/D-Modem     (the app)
+#   D-Modem.app/Contents/MacOS/dmodemd     (DMODEM_GUI_BUNDLE_DMODEMD)
+#   D-Modem.app/Contents/Resources/dmodem.icns
+#
+# The app finds the dmodemd next to it (windows/src/link.cpp): it uses
+# it when the built-in modem is off. The Mac OS X 10.4 bundle has the
+# icon of tools/icons.py with no PNG in it (dmodem-legacy.icns).
+if(APPLE AND NOT MACOS9_TARGET)
+  if(MACOSX_LEGACY_TARGET)
+    set(_icns "${CMAKE_CURRENT_SOURCE_DIR}/data/dmodem-legacy.icns")
+    set(DMODEM_BUNDLE_MIN_OS "${MACOSX_LEGACY_VERSION}.0")
+  else()
+    set(_icns "${CMAKE_CURRENT_SOURCE_DIR}/data/dmodem.icns")
+    set(DMODEM_BUNDLE_MIN_OS "${_winport_macos}")
+    if(NOT DMODEM_BUNDLE_MIN_OS MATCHES "\\.")
+      set(DMODEM_BUNDLE_MIN_OS "${DMODEM_BUNDLE_MIN_OS}.0")
+    endif()
+  endif()
+  set_source_files_properties("${_icns}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  target_sources(dmodem-win32 PRIVATE "${_icns}")
+  get_filename_component(_icns_name "${_icns}" NAME)
+  set_target_properties(dmodem-win32 PROPERTIES
+    MACOSX_BUNDLE ON
+    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/data/Info.plist.in"
+    MACOSX_BUNDLE_BUNDLE_NAME "D-Modem"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.d-modem.DModem"
+    MACOSX_BUNDLE_ICON_FILE "${_icns_name}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_INFO_STRING "D-Modem ${PROJECT_VERSION}"
+    MACOSX_BUNDLE_COPYRIGHT "Copyright (C) 2026 D-Modem Authors. AGPL-3.0-only."
+    # (the bundle's folder and its program take this name: D-Modem.app
+    # and D-Modem.app/Contents/MacOS/D-Modem)
+    OUTPUT_NAME "D-Modem")
+
+  option(DMODEM_GUI_BUNDLE_DMODEMD
+    "Put dmodemd of the D-Modem submodule in the app bundle (Contents/MacOS)" ON)
+  if(DMODEM_GUI_BUNDLE_DMODEMD AND TARGET dmodemd)
+    add_dependencies(dmodem-win32 dmodemd)
+    add_custom_command(TARGET dmodem-win32 POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:dmodemd>"
+              "$<TARGET_BUNDLE_CONTENT_DIR:dmodem-win32>/MacOS/dmodemd"
+      COMMENT "Putting dmodemd in the app bundle"
+      VERBATIM)
+  endif()
+  # A Mac with Apple silicon starts no program with no signature. The
+  # linker signs the program, but the bundle (Info.plist, the icon and
+  # dmodemd) needs its own signature: an ad-hoc one, with no identity.
+  # (On Linux, for Mac OS X 10.4, there is no codesign and no need.)
+  if(CMAKE_HOST_APPLE AND NOT MACOSX_LEGACY_TARGET)
+    find_program(DMODEM_CODESIGN codesign)
+    if(DMODEM_CODESIGN)
+      # (dmodemd first: codesign signs no bundle with a program in it
+      # that has no signature, and the x86_64 linker signs nothing)
+      if(DMODEM_GUI_BUNDLE_DMODEMD AND TARGET dmodemd)
+        add_custom_command(TARGET dmodem-win32 POST_BUILD
+          COMMAND "${DMODEM_CODESIGN}" --force --sign -
+                  "$<TARGET_BUNDLE_CONTENT_DIR:dmodem-win32>/MacOS/dmodemd"
+          VERBATIM)
+      endif()
+      add_custom_command(TARGET dmodem-win32 POST_BUILD
+        COMMAND "${DMODEM_CODESIGN}" --force --sign - "$<TARGET_BUNDLE_DIR:dmodem-win32>"
+        COMMENT "Signing D-Modem.app (ad hoc)"
+        VERBATIM)
+    endif()
+  endif()
+endif()
+
 # The install on Linux (cmake --install): the app, its desktop entry,
 # its AppStream data and its icon. Also the firmware of the MultiTech
 # MT9234MU (the licence is unknown: firmware/README.md).
