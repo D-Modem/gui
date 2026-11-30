@@ -23,7 +23,7 @@ on the other systems.
 
 The app keeps its settings in `~/config/settings/dmodem`. The Win32
 layer of the app (clang-retro MFC) keeps its settings in
-`~/config/settings/libmfc`. Before this change, the app kept its
+`~/config/settings/libmfc`. Earlier versions of the app kept their
 settings in `~/.config/D-Modem`. When the app starts and
 `~/config/settings/dmodem` is not there, the app moves that folder to
 `~/config/settings/dmodem`.
