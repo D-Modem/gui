@@ -24,8 +24,8 @@ files = [app]
 symlinks = {'Applications': '/Applications'}
 badge_icon = None
 icon_locations = {
-    os.path.basename(app): (170, 200),
-    'Applications': (470, 200),
+    os.path.basename(app): (170, 260),
+    'Applications': (470, 260),
 }
 
 # The window: the size of the background, with no toolbar, sidebar,
