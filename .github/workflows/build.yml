@@ -284,10 +284,13 @@ jobs:
           lipo -archs out/dmodem-win32
           for arch in arm64 x86_64; do
             lipo out/dmodem-win32 -verify_arch $arch
-            nm -arch $arch out/dmodem-win32 | grep -q dmodem_embed_start
+            # (to a file: grep -q ends the pipe before nm ends)
+            nm -arch $arch out/dmodem-win32 > syms-$arch.txt
+            grep -q dmodem_embed_start syms-$arch.txt
           done
-          # (each part keeps its signature: arm64 needs one)
-          codesign -v out/dmodem-win32
+          # (the arm64 part keeps the signature of its linker: arm64
+          # needs one. The x86_64 part has none.)
+          codesign --verify --arch arm64 out/dmodem-win32
       - name: Package
         run: tar -C out -czf dmodem-win32-macos-universal.tar.gz dmodem-win32
       - uses: actions/upload-artifact@v4
