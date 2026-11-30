@@ -250,6 +250,41 @@ jobs:
           name: ${{ matrix.artifact }}
           path: dmodem-win32-macos-${{ matrix.arch }}.tar.gz
 
+  # One program for arm64 and x86_64 (macOS 11 and later): the two
+  # programs of winport-macos, joined with lipo
+  winport-macos-universal:
+    name: Windows app on macOS (arm64 and x86_64 in one program)
+    needs: winport-macos
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmodem-win32-macos
+          path: arm64
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmodem-win32-macos-x86_64
+          path: x86_64
+      - name: Join the two programs
+        run: |
+          mkdir -p a x out
+          tar -xzf arm64/dmodem-win32-macos-arm64.tar.gz -C a
+          tar -xzf x86_64/dmodem-win32-macos-x86_64.tar.gz -C x
+          lipo -create a/dmodem-win32 x/dmodem-win32 -output out/dmodem-win32
+          lipo -archs out/dmodem-win32
+          for arch in arm64 x86_64; do
+            lipo out/dmodem-win32 -verify_arch $arch
+            nm -arch $arch out/dmodem-win32 | grep -q dmodem_embed_start
+          done
+          # (each part keeps its signature: arm64 needs one)
+          codesign -v out/dmodem-win32
+      - name: Package
+        run: tar -C out -czf dmodem-win32-macos-universal.tar.gz dmodem-win32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmodem-win32-macos-universal
+          path: dmodem-win32-macos-universal.tar.gz
+
   # The app for Haiku (x86_64), cross-built on Linux with the runner's
   # clang against a sysroot of Haiku's own packages (D-Modem's
   # platforms/haiku/haiku_sysroot.py, which checks them against the
