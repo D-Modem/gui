@@ -84,15 +84,30 @@ static void empty_dir(const char *dir)
 		abort();
 }
 
-/* the two transfers' line, until both end: every noise-th byte from a
-   damaged (0 none) */
+/* the two transfers' line, until both end: a byte from a damaged now
+   and then, every noise-th on average (0 none).  The gaps between the
+   damaged bytes are pseudo-random, from 1 to 2 noise - 1, the same
+   ones in each call.  With the same gap each time, a protocol that
+   sends the same bytes again and again can get the damage in the same
+   place each time, and never get through: ZMODEM's sender and its
+   ZRPOS at the end of a file did that in some runs */
 static long long line_bytes;             /* what a sent in the last link2 */
+
+/* the gap to the next damaged byte: 1 to 2 noise - 1 (an LCG's high
+   bits, from *state) */
+static long long noise_gap(unsigned *state, int noise)
+{
+	*state = *state * 1103515245u + 12345u;
+	return 1 + (long long)((*state >> 8) % (unsigned)(2 * noise - 1));
+}
 
 static void link2(dmc_xfer *a, dmc_xfer *b, int noise)
 {
 	char buf[4096];
+	unsigned state = 1;
 	line_bytes = 0;
 	long long count = 0, end = xfer_now() + 180000;
+	long long next = noise ? noise_gap(&state, noise) : 0;
 	for (;;) {
 		dmc_xfer_status sa, sb;
 		dmc_xfer_get_status(a, &sa);
@@ -107,8 +122,10 @@ static void link2(dmc_xfer *a, dmc_xfer *b, int noise)
 		int moved = 0, n;
 		while ((n = dmc_xfer_output(a, buf, sizeof(buf))) > 0) {
 			for (int i = 0; noise && i < n; i++)
-				if (++count % noise == 0)
+				if (++count == next) {
 					buf[i] ^= 0x55;
+					next += noise_gap(&state, noise);
+				}
 			dmc_xfer_feed(b, buf, n);
 			line_bytes += n;
 			moved = 1;
