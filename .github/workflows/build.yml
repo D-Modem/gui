@@ -246,7 +246,10 @@ jobs:
       - name: The app is for macOS ${{ matrix.min }} and later
         run: |
           vtool -show-build build/winport/dmodem-win32
-          vtool -show-build build/winport/dmodem-win32 | grep -q "minos ${{ matrix.min }}"
+          # (LC_BUILD_VERSION gives "minos", LC_VERSION_MIN_MACOSX of a
+          # program for 10.13 "version")
+          vtool -show-build build/winport/dmodem-win32 > build-version.txt
+          grep -Eq "(minos|version) ${{ matrix.min }}$" build-version.txt
       - name: The built-in modem is in the app
         run: nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
       - name: Library tests
