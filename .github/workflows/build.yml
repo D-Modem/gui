@@ -361,6 +361,11 @@ jobs:
         with:
           repository: clang-retro/macosx-sdk
           path: macosx-sdk
+          # (before its AudioToolbox headers, macosx-sdk#60: they mark the
+          # AudioQueue functions unavailable before 10.5, and clang-retro
+          # MFC's audio_coreaudio.cpp then does not compile for 10.4.
+          # Remove this line when MFC builds with them.)
+          ref: 7a863a49c65dd9f09be4015c79358f916deb429d
       - name: Packages
         run: |
           sudo apt-get update
