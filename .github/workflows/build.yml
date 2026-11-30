@@ -327,14 +327,28 @@ jobs:
           sleep 8
           pgrep -fl 'D-Modem.app/Contents/MacOS/D-Modem'
           pkill -f 'D-Modem.app/Contents/MacOS/D-Modem' || true
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: winport
       - name: Disk image
         run: |
-          mkdir dmg
-          cp -R out/D-Modem.app dmg/
-          ln -s /Applications dmg/Applications
-          hdiutil create -volname D-Modem -srcfolder dmg -fs HFS+ -format UDZO \
-            -ov dmodem-macos-universal.dmg
+          # (dmgbuild writes the window's layout and background with no
+          # Finder: winport/dmg-settings.py. The background has the 1x
+          # and the 2x images.)
+          pip3 install --break-system-packages dmgbuild==1.6.7
+          tiffutil -cathidpicheck src/winport/data/dmg-background.png \
+            src/winport/data/dmg-background@2x.png -out dmg-background.tiff
+          dmgbuild -s src/winport/dmg-settings.py -D app=out/D-Modem.app \
+            -D background=dmg-background.tiff D-Modem dmodem-macos-universal.dmg
           hdiutil verify dmodem-macos-universal.dmg
+          # (the image has the app, the link and the background)
+          dev=$(hdiutil attach -nobrowse -readonly dmodem-macos-universal.dmg | awk '/Volumes/ {print $NF}')
+          ls -la "$dev"
+          test -x "$dev/D-Modem.app/Contents/MacOS/D-Modem"
+          test -L "$dev/Applications"
+          test -f "$dev/.DS_Store"
+          hdiutil detach "$dev"
       - uses: actions/upload-artifact@v4
         with:
           name: dmodem-win32-macos-universal
@@ -503,6 +517,42 @@ jobs:
         with:
           name: dmodem-win32-macosx-legacy
           path: dmodem-macosx10.4.zip
+
+  # The Mac OS X 10.4 bundle of winport-macosx-legacy in a disk image,
+  # as for macOS: the image needs hdiutil, thus a Mac. The image is
+  # HFS+ with zlib (UDZO), which Mac OS X 10.4 reads, and the background
+  # is the 1x PNG only.
+  winport-macosx-legacy-dmg:
+    name: Windows app on Mac OS X 10.4 and later (disk image)
+    needs: winport-macosx-legacy
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: winport
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmodem-win32-macosx-legacy
+          path: zip
+      - name: Disk image
+        run: |
+          mkdir out
+          # (ditto keeps the executable bits of the zip file)
+          ditto -x -k zip/dmodem-macosx10.4.zip out
+          pip3 install --break-system-packages dmgbuild==1.6.7
+          dmgbuild -s winport/dmg-settings.py -D app=out/D-Modem.app \
+            -D background=winport/data/dmg-background-legacy.png D-Modem dmodem-macosx10.4.dmg
+          hdiutil verify dmodem-macosx10.4.dmg
+          dev=$(hdiutil attach -nobrowse -readonly dmodem-macosx10.4.dmg | awk '/Volumes/ {print $NF}')
+          ls -la "$dev"
+          test -x "$dev/D-Modem.app/Contents/MacOS/D-Modem"
+          lipo -archs "$dev/D-Modem.app/Contents/MacOS/D-Modem"
+          test -L "$dev/Applications"
+          hdiutil detach "$dev"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmodem-win32-macosx-legacy-dmg
+          path: dmodem-macosx10.4.dmg
 
   # The Windows app (windows/) on the classic Mac OS (Mac OS 9) on
   # PowerPC, with the modem built in, over the Toolbox backend of

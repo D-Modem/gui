@@ -18,7 +18,8 @@ When `main` has no new commits, the release does not change.
 | Windows 7 and later | [`dmodem-win7.exe`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win7.exe) | The app with the built-in modem. |
 | Linux, x86_64 (X11) | [`dmodem-win32-linux-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-linux-x86_64.tar.gz) | The app on Linux, with the built-in modem. |
 | macOS 11 and later on Apple silicon, macOS 10.13 and later on Intel | [`dmodem-macos-universal.dmg`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-macos-universal.dmg) | The app on macOS, with the built-in modem, in a disk image. One app (`D-Modem.app`) for Apple silicon (arm64) and Intel (x86_64). |
-| Mac OS X 10.4 and later, PowerPC and Intel | [`dmodem-macosx10.4.zip`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-macosx10.4.zip) | The app with the built-in modem. One app (`D-Modem.app`) for PowerPC (G3, G4, G5) and Intel (i386). It is not tested on a Mac yet. |
+| Mac OS X 10.4 and later, PowerPC and Intel | [`dmodem-macosx10.4.dmg`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-macosx10.4.dmg) | The app with the built-in modem, in a disk image. One app (`D-Modem.app`) for PowerPC (G3, G4, G5) and Intel (i386). It is not tested on a Mac yet. |
+| Mac OS X 10.4 and later, PowerPC and Intel | [`dmodem-macosx10.4.zip`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-macosx10.4.zip) | The same app in a zip file. Use it if the disk image does not open. |
 | Mac OS 9, PowerPC | [`dmodem-win32-macos9.bin`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-macos9.bin) | The app with the built-in modem, in MacBinary format. It is not tested on a Mac yet. |
 | Haiku R1/beta6 and later, x86_64 | [`dmodem-win32-haiku-x86_64.tar.gz`](https://github.com/D-Modem/gui/releases/download/nightly/dmodem-win32-haiku-x86_64.tar.gz) | The app on Haiku, with the built-in modem. It needs libusb. |
 | All | [`SHA256SUMS`](https://github.com/D-Modem/gui/releases/download/nightly/SHA256SUMS) | The SHA-256 of each file. |
@@ -58,11 +59,14 @@ app uses it when the built-in modem is off.
 
 ## Install on Mac OS X 10.4 to 10.6
 
-1. Download `dmodem-macosx10.4.zip`. The file is for PowerPC Macs and
+1. Download `dmodem-macosx10.4.dmg`. The file is for PowerPC Macs and
    for Intel Macs.
-2. Double-click the file. The Finder extracts `D-Modem.app`.
+2. Double-click the file. A window with `D-Modem.app` opens.
 3. Drag `D-Modem.app` to the `Applications` folder.
-4. Double-click `D-Modem`.
+4. Double-click `D-Modem` in the `Applications` folder.
+
+If the disk image does not open, download `dmodem-macosx10.4.zip`.
+Double-click the file: the Finder extracts `D-Modem.app`.
 
 ## Install on Mac OS 9
 

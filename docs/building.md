@@ -78,6 +78,11 @@ bundle again:
     codesign --force --sign - D-Modem.app
 
 The nightly has this app in a disk image (`dmodem-macos-universal.dmg`).
+CI makes the disk image with [dmgbuild](https://github.com/dmgbuild/dmgbuild)
+and `winport/dmg-settings.py`. The settings put the app, a link to
+`Applications` and a background in the window. The background is
+`assets/dmg-background.svg`. To change it, edit the SVG, then type
+`node tools/dmg_background.js` to make the PNG files in `winport/data`.
 
 ## Haiku
 
@@ -126,8 +131,10 @@ bundles into one fat bundle:
             build/i386/winport/D-Modem.app/Contents/MacOS/$n -output D-Modem.app/Contents/MacOS/$n
     done
 
-Mac OS X 10.4 needs no signature. The nightly has this bundle in a zip
-file (`dmodem-macosx10.4.zip`).
+Mac OS X 10.4 needs no signature. The nightly has this bundle in a disk
+image (`dmodem-macosx10.4.dmg`) and in a zip file (`dmodem-macosx10.4.zip`).
+A Mac makes the disk image (`hdiutil`), with the same settings as for
+macOS and the background `winport/data/dmg-background-legacy.png`.
 
 Mac OS X 10.0 on PowerPC is not complete yet. To try it, set
 `MACOSX_LEGACY_VERSION=10.0`, `MACOSX_LEGACY_SYSROOT` to the `macosx10.0`
