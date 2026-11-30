@@ -15,13 +15,18 @@ on the other systems.
 
 ## Install
 
-1. Download `dmodem-win32-haiku-x86_64.tar.gz` from the
+1. Download `dmodem-haiku-x86_64.tar.gz` from the
    [nightly release](https://github.com/D-Modem/gui/releases/tag/nightly).
 2. Open a Terminal in the download folder.
-3. Extract the file. Type `tar -xzf dmodem-win32-haiku-x86_64.tar.gz`.
-4. Start the app. Type `./dmodem-win32`.
+3. Extract the file. Type `tar -xzf dmodem-haiku-x86_64.tar.gz`.
+4. Start the app. Type `./dmodem`.
 
-The app keeps its settings in `~/config/settings/libmfc`.
+The app keeps its settings in `~/config/settings/dmodem`. The Win32
+layer of the app (clang-retro MFC) keeps its settings in
+`~/config/settings/libmfc`. Earlier versions of the app kept their
+settings in `~/.config/D-Modem`. When the app starts and
+`~/config/settings/dmodem` is not there, the app moves that folder to
+`~/config/settings/dmodem`.
 
 ## Build
 
@@ -45,7 +50,7 @@ sysroot that has Haiku's own packages.
             -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC=/path/to/mfc
         cmake --build build/haiku --target dmodem-win32
 
-The app is `build/haiku/winport/dmodem-win32`. Copy it to the Haiku
+The app is `build/haiku/winport/dmodem`. Copy it to the Haiku
 computer.
 
 `cmake/haiku.cmake` includes the toolchain file of D-Modem

@@ -92,8 +92,10 @@ jobs:
           ctest --test-dir build/win9x --output-on-failure
       - name: Imports (Windows 95, 98 and ME, and NT 4.0)
         run: |
-          python3 "$CLANG_DOS/share/clang-dos/check-imports.py" build/win9x/windows/dmodem.exe
-          python3 "$CLANG_DOS/share/clang-dos/check-imports.py" --nt 4.0 build/win9x/windows/dmodem.exe
+          # (the toolchain's share/clang-dos is share/clang-retro now)
+          t="$CLANG_DOS/share/clang-retro"; [ -d "$t" ] || t="$CLANG_DOS/share/clang-dos"
+          python3 "$t/check-imports.py" build/win9x/windows/dmodem.exe
+          python3 "$t/check-imports.py" --nt 4.0 build/win9x/windows/dmodem.exe
           # (no iphlpapi.dll, which Windows 95 does not have, and no msvcrt.dll)
           if "$CLANG_DOS/bin/llvm-objdump" -p build/win9x/windows/dmodem.exe |
               grep -i "DLL Name: \(msvcrt\|iphlpapi\)"; then
@@ -127,7 +129,9 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake -DCLANG_RETRO_CONFIG=win98
           cmake --build build/win98
       - name: Imports (Windows 98 SE)
-        run: python3 "$CLANG_DOS/share/clang-dos/check-imports.py" build/win98/windows/dmodem.exe
+        run: |
+          t="$CLANG_DOS/share/clang-retro"; [ -d "$t" ] || t="$CLANG_DOS/share/clang-dos"
+          python3 "$t/check-imports.py" build/win98/windows/dmodem.exe
       - uses: actions/upload-artifact@v4
         with:
           name: dmodem-windows-98
@@ -391,13 +395,13 @@ jobs:
             -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc"
           cmake --build build --target dmodem-win32
       - name: The built-in modem is in the app
-        run: llvm-nm build/winport/dmodem-win32 | grep -q dmodem_embed_start
+        run: llvm-nm build/winport/dmodem | grep -q dmodem_embed_start
       - name: Package
-        run: tar -C build/winport -czf dmodem-win32-haiku-x86_64.tar.gz dmodem-win32
+        run: tar -C build/winport -czf dmodem-haiku-x86_64.tar.gz dmodem
       - uses: actions/upload-artifact@v4
         with:
-          name: dmodem-win32-haiku
-          path: dmodem-win32-haiku-x86_64.tar.gz
+          name: dmodem-haiku
+          path: dmodem-haiku-x86_64.tar.gz
 
   # The app for Mac OS X 10.4 (Tiger) and later, PowerPC and Intel
   # (i386), as one fat program, over the Mac OS X 10.0-10.5 port of

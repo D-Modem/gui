@@ -106,7 +106,7 @@ bool splash_wanted(const char *cmd);
 void splash_show(HINSTANCE inst);
 
 /* where the app keeps its files: %APPDATA%\D-Modem, or beside the
-   app */
+   app (Haiku: ~/config/settings/dmodem) */
 void app_data_dir(char *out, int n);
 void config_load(Config *c);
 void config_save(const Config *c);

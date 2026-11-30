@@ -4,7 +4,8 @@
  *
  * config.cpp - the line settings, kept in dmodem.ini (in
  *              %APPDATA%\D-Modem, or beside the app where there is no
- *              APPDATA, as on Windows 9x), and the Line Settings dialog
+ *              APPDATA, as on Windows 9x; in ~/config/settings/dmodem on
+ *              Haiku), and the Line Settings dialog
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,17 +22,40 @@
 #define OPENFILENAME_SIZE_VERSION_400 76
 #endif
 
+#if defined(DMODEM_WINPORT) && defined(__HAIKU__)
+/* Moves the settings of an earlier app on Haiku, in ~/.config/D-Modem,
+   to dir (~/config/settings/dmodem) when dir is not there. */
+static void move_old_haiku_dir(const char *dir)
+{
+	const char *home = getenv("HOME");
+	char old[MAX_PATH];
+	if (!home || GetFileAttributes(dir) != INVALID_FILE_ATTRIBUTES)
+		return;
+	_snprintf(old, sizeof(old), "%s/.config/D-Modem", home);
+	old[sizeof(old) - 1] = '\0';
+	if (GetFileAttributes(old) != INVALID_FILE_ATTRIBUTES)
+		rename(old, dir);
+}
+#endif
+
+/* Gets the folder of the app's files (made if it isn't there) into out */
 void app_data_dir(char *out, int n)
 {
 	char dir[MAX_PATH];
 #ifdef DMODEM_WINPORT
 	/* (Linux and macOS, winport/: the layer's CSIDL_APPDATA, ~/.config or
-	   ~/Library/Application Support; Windows 95 has no SHGetFolderPath,
-	   so Windows uses APPDATA) */
+	   ~/Library/Application Support; Haiku: ~/config/settings, with
+	   the folder dmodem in it; Windows 95 has no SHGetFolderPath, so
+	   Windows uses APPDATA) */
 	if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_APPDATA | CSIDL_FLAG_CREATE,
 				      NULL, 0, dir)) &&
 	    strlen(dir) < sizeof(dir) - 10) {
+#ifdef __HAIKU__
+		strcat(dir, "/dmodem");
+		move_old_haiku_dir(dir);
+#else
 		strcat(dir, "/D-Modem");
+#endif
 		CreateDirectory(dir, NULL);
 		_snprintf(out, n, "%s", dir);
 		out[n - 1] = '\0';
