@@ -73,8 +73,9 @@ jobs:
           take dmodem-windows-98 dmodem.exe dmodem-win98.exe
           take dmodem-windows dmodem.exe dmodem-win7.exe
           take dmodem-win32-linux dmodem-win32-linux-x86_64.tar.gz
-          take dmodem-win32-macos-universal dmodem-win32-macos-universal.tar.gz
-          take dmodem-win32-macosx-legacy dmodem-win32-macosx10.4.tar.gz
+          take dmodem-win32-macos-universal dmodem-macos-universal.dmg
+          take dmodem-win32-macosx-legacy-dmg dmodem-macosx10.4.dmg
+          take dmodem-win32-macosx-legacy dmodem-macosx10.4.zip
           take dmodem-win32-macos9 dmodem-win32-macos9.bin
           take dmodem-win32-haiku dmodem-win32-haiku-x86_64.tar.gz
           (cd out && sha256sum * > SHA256SUMS)
@@ -89,8 +90,9 @@ jobs:
             echo "| \`dmodem-win98.exe\` | The Windows app with the modem built in, for Windows 98 SE, ME, 2000 and later (on msvcrt.dll) |"
             echo "| \`dmodem-win7.exe\` | The Windows app for Windows 7 and later, with the modem built in |"
             echo "| \`dmodem-win32-linux-x86_64.tar.gz\` | The app on Linux (X11) with the modem built in, x86_64 |"
-            echo "| \`dmodem-win32-macos-universal.tar.gz\` | The app on macOS with the modem built in, one program for Apple silicon (arm64, macOS 11 and later) and Intel (x86_64, macOS 10.13 and later) |"
-            echo "| \`dmodem-win32-macosx10.4.tar.gz\` | The app on Mac OS X 10.4 (Tiger) and later with the modem built in, one program for PowerPC and Intel (i386). Not tested on a Mac yet |"
+            echo "| \`dmodem-macos-universal.dmg\` | The app on macOS with the modem built in: D-Modem.app (with \`dmodemd\`) in a disk image, for Apple silicon (arm64, macOS 11 and later) and Intel (x86_64, macOS 10.13 and later) |"
+            echo "| \`dmodem-macosx10.4.dmg\` | The app on Mac OS X 10.4 (Tiger) and later with the modem built in: D-Modem.app (with \`dmodemd\`) in a disk image, for PowerPC and Intel (i386). Not tested on a Mac yet |"
+            echo "| \`dmodem-macosx10.4.zip\` | The same D-Modem.app for Mac OS X 10.4 in a zip file, if the disk image does not open |"
             echo "| \`dmodem-win32-macos9.bin\` | The app on Mac OS 9 (PowerPC) with the modem built in, in MacBinary. Not tested on a Mac yet |"
             echo "| \`dmodem-win32-haiku-x86_64.tar.gz\` | The app on Haiku R1/beta6 and later with the modem built in, x86_64. Needs \`pkgman install libusb\` |"
             echo "| \`SHA256SUMS\` | The SHA-256 of each file |"

@@ -47,16 +47,42 @@ Linux, also install `libusb-1.0-0-dev` and `libasound2-dev`. Then:
 On Linux, `cmake --install build` installs the app, its desktop entry,
 its icon and the firmware of the MultiTech MT9234MU (`firmware/`).
 
+On macOS, the build makes an application bundle, `build/winport/D-Modem.app`.
+Start it with `open build/winport/D-Modem.app`, or double-click it in
+the Finder. The bundle has these files:
+
+| File | What it is |
+| --- | --- |
+| `Contents/Info.plist` | The bundle's data, from `winport/data/Info.plist.in` |
+| `Contents/MacOS/D-Modem` | The app |
+| `Contents/MacOS/dmodemd` | `dmodemd` of the D-Modem submodule. The app uses it when the built-in modem is off. To build no `dmodemd`, set `-DDMODEM_GUI_BUNDLE_DMODEMD=OFF`. |
+| `Contents/Resources/dmodem.icns` | The icon, from `tools/icons.py` |
+
+The build signs the bundle ad hoc (`codesign --sign -`), because a Mac
+with Apple silicon does not start a program that has no signature.
+
 On macOS, the app is for the architecture of the Mac. To build the app
 for an Intel Mac on a Mac with Apple silicon, add
 `-DCMAKE_OSX_ARCHITECTURES=x86_64` to the first command. Set one
-architecture only. To make one program for both, build the app for
-arm64 and for x86_64, then join the two programs:
+architecture only. To make one app for both, build the app for arm64
+and for x86_64. Then join the programs of the two bundles, and sign the
+bundle again:
 
-    lipo -create build-arm64/winport/dmodem-win32 build-x86_64/winport/dmodem-win32 \
-        -output dmodem-win32
+    cp -R build-arm64/winport/D-Modem.app .
+    for n in D-Modem dmodemd; do
+        lipo -create build-arm64/winport/D-Modem.app/Contents/MacOS/$n \
+            build-x86_64/winport/D-Modem.app/Contents/MacOS/$n \
+            -output D-Modem.app/Contents/MacOS/$n
+    done
+    codesign --force --sign - D-Modem.app/Contents/MacOS/dmodemd
+    codesign --force --sign - D-Modem.app
 
-The nightly has this program (`dmodem-win32-macos-universal.tar.gz`).
+The nightly has this app in a disk image (`dmodem-macos-universal.dmg`).
+CI makes the disk image with [dmgbuild](https://github.com/dmgbuild/dmgbuild)
+and `winport/dmg-settings.py`. The settings put the app, a link to
+`Applications` and a background in the window. The background is
+`assets/dmg-background.svg`. To change it, edit the SVG, then type
+`node tools/dmg_background.js` to make the PNG files in `winport/data`.
 
 ## Haiku
 
@@ -93,10 +119,22 @@ Build the app one time for each processor (`powerpc` and `i386`):
         -DMACOSX_LEGACY_ARCH=powerpc -DCLANG_RETRO_MFC=/path/to/mfc -DDMODEM_GUI_WINPORT=ON
     cmake --build build/powerpc --target dmodem-win32
 
-Then join the two programs into one fat program:
+Each build makes an application bundle, `build/<processor>/winport/D-Modem.app`,
+with `dmodemd` in it. Its icon is `winport/data/dmodem-legacy.icns`:
+Mac OS X 10.4 reads no PNG icons. Then join the programs of the two
+bundles into one fat bundle:
 
-    $MACOSX_LEGACY_CCTOOLS/bin/powerpc-apple-darwin8-lipo -create \
-        build/powerpc/winport/dmodem-win32 build/i386/winport/dmodem-win32 -output dmodem-win32
+    cp -R build/powerpc/winport/D-Modem.app .
+    for n in D-Modem dmodemd; do
+        $MACOSX_LEGACY_CCTOOLS/bin/powerpc-apple-darwin8-lipo -create \
+            build/powerpc/winport/D-Modem.app/Contents/MacOS/$n \
+            build/i386/winport/D-Modem.app/Contents/MacOS/$n -output D-Modem.app/Contents/MacOS/$n
+    done
+
+Mac OS X 10.4 needs no signature. The nightly has this bundle in a disk
+image (`dmodem-macosx10.4.dmg`) and in a zip file (`dmodem-macosx10.4.zip`).
+A Mac makes the disk image (`hdiutil`), with the same settings as for
+macOS and the background `winport/data/dmg-background-legacy.png`.
 
 Mac OS X 10.0 on PowerPC is not complete yet. To try it, set
 `MACOSX_LEGACY_VERSION=10.0`, `MACOSX_LEGACY_SYSROOT` to the `macosx10.0`
