@@ -89,7 +89,7 @@ jobs:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
-        id: clang-dos
+        id: clang-retro
       - name: Packages
         run: |
           sudo dpkg --add-architecture i386
@@ -108,16 +108,16 @@ jobs:
           ctest --test-dir build/win9x --output-on-failure
       - name: Imports (Windows 95, 98 and ME, and NT 4.0)
         run: |
-          # (the toolchain's share/clang-dos is share/clang-retro now)
-          t="$CLANG_DOS/share/clang-retro"; [ -d "$t" ] || t="$CLANG_DOS/share/clang-dos"
+          # (share/clang-dos in older packages)
+          t="$CLANG_RETRO/share/clang-retro"; [ -d "$t" ] || t="$CLANG_RETRO/share/clang-dos"
           python3 "$t/check-imports.py" build/win9x/windows/dmodem.exe
           python3 "$t/check-imports.py" --nt 4.0 build/win9x/windows/dmodem.exe
           # (no iphlpapi.dll, which Windows 95 does not have, and no msvcrt.dll)
-          if "$CLANG_DOS/bin/llvm-objdump" -p build/win9x/windows/dmodem.exe |
+          if "$CLANG_RETRO/bin/llvm-objdump" -p build/win9x/windows/dmodem.exe |
               grep -i "DLL Name: \(msvcrt\|iphlpapi\)"; then
             exit 1
           fi
-          "$CLANG_DOS/bin/llvm-nm" build/win9x/windows/dmodem.exe | grep -q dmodem_embed_start
+          "$CLANG_RETRO/bin/llvm-nm" build/win9x/windows/dmodem.exe | grep -q dmodem_embed_start
       - uses: actions/upload-artifact@v4
         with:
           name: dmodem-windows-9x
@@ -139,7 +139,7 @@ jobs:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
-        id: clang-dos
+        id: clang-retro
       - name: Packages
         run: |
           sudo apt-get update
@@ -151,7 +151,7 @@ jobs:
           cmake --build build/win98
       - name: Imports (Windows 98 SE)
         run: |
-          t="$CLANG_DOS/share/clang-retro"; [ -d "$t" ] || t="$CLANG_DOS/share/clang-dos"
+          t="$CLANG_RETRO/share/clang-retro"; [ -d "$t" ] || t="$CLANG_RETRO/share/clang-dos"
           python3 "$t/check-imports.py" build/win98/windows/dmodem.exe
       - uses: actions/upload-artifact@v4
         with:
@@ -171,7 +171,7 @@ jobs:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
-        id: clang-dos
+        id: clang-retro
       - name: Packages
         run: |
           sudo dpkg --add-architecture i386

@@ -8,25 +8,25 @@ Refer to [The built-in modem](embedded-modem.md).
 ## Windows
 
 We build the app for Windows with clang-retro. Get its toolchain
-package (`clang-dos-linux-x86_64.tar.xz` or `clang-dos-windows-x86_64.zip`,
+package (`clang-retro-linux-x86_64.tar.xz` or `clang-retro-windows-x86_64.zip`,
 from the [nightly release](https://github.com/clang-retro/dos-sdk/releases/tag/nightly)).
-Then set `CLANG_DOS` to the directory of the package. Each build needs the
+Then set `CLANG_RETRO` to the directory of the package. Each build needs the
 submodule (`git submodule update --init`) for the built-in modem:
 
     # Windows 95, 98, ME, NT 4.0 and later (no C runtime DLL), with the built-in modem
     cmake -S . -B build/win9x -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCLANG_DOS=/opt/clang-dos -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake
+        -DCLANG_RETRO=/opt/clang-retro -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake
     cmake --build build/win9x
 
     # Windows 98 SE, ME, 2000 and later, with the built-in modem
     cmake -S . -B build/win98 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCLANG_DOS=/opt/clang-dos -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
+        -DCLANG_RETRO=/opt/clang-retro -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
         -DCLANG_RETRO_CONFIG=win98
     cmake --build build/win98
 
     # Windows 7 and later, with the built-in modem
     cmake -S . -B build/win7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCLANG_DOS=/opt/clang-dos -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
+        -DCLANG_RETRO=/opt/clang-retro -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
         -DCLANG_RETRO_CONFIG=win7
     cmake --build build/win7
 
@@ -96,7 +96,7 @@ Mac OS X 10.0-10.5 port of clang-retro MFC and the toolchain file
 `cmake/macosx-legacy.cmake`. You need these items:
 
 - clang of [clang-retro/llvm](https://github.com/clang-retro/llvm) (its
-  `llvm-prebuilt` release). The clang of the clang-dos package can be too
+  `llvm-prebuilt` release). The clang of the clang-retro toolchain package can be too
   old: it must have emulated TLS for Mac OS X 10.4.
 - The `macosx10.4` sysroot of [clang-retro/dos-sdk](https://github.com/clang-retro/dos-sdk):
   `sh packaging/get-toolchain.sh -s macosx10.4 DIR`. It has libc++, the
