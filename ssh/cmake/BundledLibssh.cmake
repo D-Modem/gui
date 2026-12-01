@@ -1,5 +1,6 @@
 # libssh on mbedTLS, both static, built from their release tarballs
-# (checked by hash), as the target dmodem_libssh.
+# (checked by hash), as the target dmodem_libssh. The tarballs are
+# downloaded while configuring, with retries.
 include(FetchContent)
 include(ExternalProject)
 
@@ -9,6 +10,43 @@ set(DMODEM_LIBSSH_URL https://www.libssh.org/files/0.11/libssh-0.11.3.tar.xz)
 set(DMODEM_LIBSSH_SHA256 7d8a1361bb094ec3f511964e78a5a4dba689b5986e112afabe4f4d0d6c6125c3)
 
 set(_prefix ${CMAKE_BINARY_DIR}/dmodem-libssh)
+
+# Summary: Download URL to FILE while configuring and check its SHA-256.
+# Try again after 5, 10, 20 and 40 s when the download fails: GitHub's
+# release-asset server sometimes sends an error (HTTP 618) for a short
+# time. ExternalProject then unpacks the local file.
+function(dmodem_ssh_download url file sha256)
+  if(EXISTS ${file})
+    file(SHA256 ${file} _have)
+    if(_have STREQUAL sha256)
+      return()
+    endif()
+  endif()
+  set(_wait 5)
+  foreach(_try RANGE 1 5)
+    file(DOWNLOAD ${url} ${file} EXPECTED_HASH SHA256=${sha256}
+      STATUS _st TLS_VERIFY ON)
+    list(GET _st 0 _code)
+    if(_code EQUAL 0)
+      return()
+    endif()
+    file(REMOVE ${file})
+    if(_try LESS 5)
+      message(STATUS "download: ${url} failed (${_st}), "
+        "attempt ${_try} of 5, next attempt in ${_wait} s")
+      execute_process(COMMAND ${CMAKE_COMMAND} -E sleep ${_wait})
+      math(EXPR _wait "${_wait} * 2")
+    endif()
+  endforeach()
+  message(FATAL_ERROR "download: can't fetch ${url}: ${_st}")
+endfunction()
+
+get_filename_component(_mbed_name ${DMODEM_MBEDTLS_URL} NAME)
+get_filename_component(_ssh_name ${DMODEM_LIBSSH_URL} NAME)
+set(_mbed_tar ${CMAKE_BINARY_DIR}/_deps/${_mbed_name})
+set(_ssh_tar ${CMAKE_BINARY_DIR}/_deps/${_ssh_name})
+dmodem_ssh_download(${DMODEM_MBEDTLS_URL} ${_mbed_tar} ${DMODEM_MBEDTLS_SHA256})
+dmodem_ssh_download(${DMODEM_LIBSSH_URL} ${_ssh_tar} ${DMODEM_LIBSSH_SHA256})
 set(_args
   -DCMAKE_BUILD_TYPE=Release
   -DCMAKE_INSTALL_PREFIX=${_prefix}
@@ -65,7 +103,7 @@ endif()
 list(TRANSFORM _mbed_libs PREPEND ${_prefix}/lib/ OUTPUT_VARIABLE _mbed_paths)
 
 ExternalProject_Add(dmodem_mbedtls
-  URL ${DMODEM_MBEDTLS_URL}
+  URL ${_mbed_tar}
   URL_HASH SHA256=${DMODEM_MBEDTLS_SHA256}
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/PatchMbedtls.cmake
@@ -107,7 +145,7 @@ list(APPEND _ssh_args "-DCMAKE_C_FLAGS=${_ssh_cflags}")
 # (WITH_SERVER: libssh runs a client's callbacks for the channels the
 # server opens, the forwarded agent's, only when it's built with it)
 ExternalProject_Add(dmodem_libssh_build
-  URL ${DMODEM_LIBSSH_URL}
+  URL ${_ssh_tar}
   URL_HASH SHA256=${DMODEM_LIBSSH_SHA256}
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   DEPENDS dmodem_mbedtls
