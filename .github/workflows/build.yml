@@ -15,6 +15,12 @@ on:
 permissions:
   contents: read
 
+# The tarballs that the configure step downloads (mbedTLS, libssh and
+# libusb): each job keeps them with actions/cache (the "Download cache"
+# step), so that a build does not download them from GitHub each time
+env:
+  DMODEM_DOWNLOAD_CACHE: ${{ github.workspace }}/dl-cache
+
 jobs:
   # libdmodemctl (core/) and libdmodemssh (ssh/), with no app: the
   # tests, the tests with the sanitizers, and SSH against a real sshd
@@ -23,6 +29,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - name: Packages
         run: |
           sudo apt-get update
@@ -72,6 +83,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
         id: clang-dos
       - name: Packages
@@ -117,6 +133,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
         id: clang-dos
       - name: Packages
@@ -144,6 +165,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
         id: clang-dos
       - name: Packages
@@ -177,6 +203,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: actions/checkout@v4
         with:
           repository: clang-retro/mfc
@@ -228,6 +259,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: actions/checkout@v4
         with:
           repository: clang-retro/mfc
@@ -370,6 +406,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: actions/checkout@v4
         with:
           repository: clang-retro/mfc
@@ -421,6 +462,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: actions/checkout@v4
         with:
           repository: clang-retro/mfc
@@ -574,6 +620,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - name: Download cache
+        uses: actions/cache@v4
+        with:
+          path: dl-cache
+          key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
       - uses: actions/checkout@v4
         with:
           repository: clang-retro/mfc
