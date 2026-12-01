@@ -8,6 +8,7 @@
  *          xfer_z.c, xfer_kermit.c and xfer_hex.c (and plain text, here).
  *          They are the Android app's (org.dmodem.app.transfer), in C.
  */
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -288,8 +289,40 @@ void xfer_error(dmc_xfer *x)
 /* ------------------------------------------------------------------ */
 /* the files */
 
-/* a name with no path in it, nothing a file system minds */
-static void safe_name(const char *name, char *out, int n)
+/* the DOS device names that Windows opens as devices, not files, with
+   any extension ("COM1.txt" too) */
+static const char *const reserved_names[] = {
+	"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+	"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+	"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+};
+
+/* 1 if the name (with no path) is a DOS device name: its part before the
+   first dot (trailing spaces removed) is one of reserved_names, in any
+   case */
+static int reserved_name(const char *name)
+{
+	int len = 0;
+	while (name[len] && name[len] != '.')
+		len++;
+	while (len > 0 && name[len - 1] == ' ')
+		len--;
+	for (size_t i = 0; i < sizeof(reserved_names) / sizeof(reserved_names[0]); i++) {
+		const char *r = reserved_names[i];
+		int k = 0;
+		while (k < len && r[k] &&
+		       toupper((unsigned char)name[k]) == (unsigned char)r[k])
+			k++;
+		if (k == len && !r[k])
+			return 1;
+	}
+	return 0;
+}
+
+/* a name with no path in it, nothing a file system minds: no leading or
+   trailing dots and spaces, no characters that Windows refuses, and not a
+   DOS device name (those get a "_" in front) */
+void xfer_safe_name(const char *name, char *out, int n)
 {
 	const char *base = name;
 	for (const char *p = name; *p; p++)
@@ -300,13 +333,100 @@ static void safe_name(const char *name, char *out, int n)
 	int k = 0;
 	for (const char *p = base; *p && k < n - 1 && k < 200; p++) {
 		unsigned char c = (unsigned char)*p;
-		out[k++] = c < 32 || strchr(":*?\"<>|", c) ? '_' : (char)c;
+		out[k++] = c < 32 || c == 127 || strchr(":*?\"<>|", c) ? '_' : (char)c;
 	}
-	while (k > 0 && out[k - 1] == ' ')
+	/* (Windows drops trailing dots and spaces: "a.txt." is "a.txt") */
+	while (k > 0 && (out[k - 1] == ' ' || out[k - 1] == '.'))
 		k--;
 	out[k] = '\0';
-	if (!k)
+	if (!k) {
 		snprintf(out, n, "received");
+		return;
+	}
+	if (reserved_name(out) && k + 1 < n) {
+		memmove(out + 1, out, (size_t)k + 1);
+		out[0] = '_';
+	} else if (reserved_name(out)) {
+		snprintf(out, n, "received");
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* the parts that crash recovery may continue: the files that a receive in
+   this run of the app stopped in the middle of and kept.  A sender's
+   ZCRECOV continues only one of these, never some other file that is
+   already in the folder. */
+
+#define XFER_PARTS 16
+
+static struct {
+	char want[XFER_PATH];   /* the folder and the safe name asked for */
+	char got[XFER_PATH];    /* the file it went to */
+} parts[XFER_PARTS];
+static int parts_next;
+
+#ifdef _WIN32
+static LONG parts_busy;
+#else
+static pthread_mutex_t parts_mu = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
+/* the parts' list locked (a spin lock on Windows: Windows 95 has no
+   static initializer for a critical section) */
+static void parts_lock(void)
+{
+#ifdef _WIN32
+	while (InterlockedExchange(&parts_busy, 1))
+		Sleep(0);
+#else
+	pthread_mutex_lock(&parts_mu);
+#endif
+}
+
+/* the parts' list unlocked */
+static void parts_unlock(void)
+{
+#ifdef _WIN32
+	InterlockedExchange(&parts_busy, 0);
+#else
+	pthread_mutex_unlock(&parts_mu);
+#endif
+}
+
+/* a part kept: the file got, for the name asked for as want (the oldest
+   of the list forgotten when it is full) */
+static void part_remember(const char *want, const char *got)
+{
+	parts_lock();
+	int slot = -1;
+	for (int i = 0; i < XFER_PARTS; i++)
+		if (!strcmp(parts[i].want, want))
+			slot = i;
+	if (slot < 0) {
+		slot = parts_next;
+		parts_next = (parts_next + 1) % XFER_PARTS;
+	}
+	snprintf(parts[slot].want, sizeof(parts[slot].want), "%s", want);
+	snprintf(parts[slot].got, sizeof(parts[slot].got), "%s", got);
+	parts_unlock();
+}
+
+/* the part kept for the name asked for as want, taken off the list: 1
+   and its file in got (n bytes), or 0 when there is none */
+static int part_take(const char *want, char *got, int n)
+{
+	int found = 0;
+	parts_lock();
+	for (int i = 0; i < XFER_PARTS; i++) {
+		if (parts[i].want[0] && !strcmp(parts[i].want, want)) {
+			snprintf(got, n, "%s", parts[i].got);
+			parts[i].want[0] = parts[i].got[0] = '\0';
+			found = 1;
+			break;
+		}
+	}
+	parts_unlock();
+	return found;
 }
 
 static int exists(const char *path)
@@ -333,9 +453,10 @@ void xfer_create(dmc_xfer *x, const char *name)
 	if (x->dst)
 		xfer_abandon(x);
 	char safe[XFER_NAME], try_name[XFER_NAME + 16];
-	safe_name(name, safe, sizeof(safe));
+	xfer_safe_name(name, safe, sizeof(safe));
 	snprintf(try_name, sizeof(try_name), "%s", safe);
 	join(x->dst_path, sizeof(x->dst_path), x->folder, try_name);
+	snprintf(x->want_path, sizeof(x->want_path), "%s", x->dst_path);
 	/* "name (2).ext" when it's taken */
 	const char *dot = strrchr(safe, '.');
 	int stem = dot && dot > safe ? (int)(dot - safe) : (int)strlen(safe);
@@ -350,13 +471,25 @@ void xfer_create(dmc_xfer *x, const char *name)
 	snprintf(x->dst_name, sizeof(x->dst_name), "%s", try_name);
 }
 
-long long xfer_create_resume(dmc_xfer *x, const char *name, long long size)
+long long xfer_create_resume(dmc_xfer *x, const char *name, long long size,
+			     int any_part)
 {
 	if (x->dst)
 		xfer_abandon(x);
-	char safe[XFER_NAME];
-	safe_name(name, safe, sizeof(safe));
+	char safe[XFER_NAME], part[XFER_PATH];
+	xfer_safe_name(name, safe, sizeof(safe));
 	join(x->dst_path, sizeof(x->dst_path), x->folder, safe);
+	snprintf(x->want_path, sizeof(x->want_path), "%s", x->dst_path);
+	if (part_take(x->want_path, part, sizeof(part))) {
+		/* (a part of this run: it may have gone to "name (2).ext") */
+		snprintf(x->dst_path, sizeof(x->dst_path), "%s", part);
+	} else if (!any_part) {
+		/* (the sender's ZCRECOV: a file that is already there, but not
+		   a part of this run, is not added to; a new file instead) */
+		xfer_create(x, name);
+		x->keep_partial = 1;
+		return 0;
+	}
 	FILE *f = fopen(x->dst_path, "rb");
 	if (!f) {
 		xfer_create(x, name);
@@ -372,7 +505,10 @@ long long xfer_create_resume(dmc_xfer *x, const char *name, long long size)
 		x->keep_partial = 1;
 		return 0;
 	}
-	snprintf(x->dst_name, sizeof(x->dst_name), "%s", safe);
+	const char *base = x->dst_path + strlen(x->dst_path);
+	while (base > x->dst_path && base[-1] != '/' && base[-1] != '\\')
+		base--;
+	snprintf(x->dst_name, sizeof(x->dst_name), "%s", base);
 	if (size >= 0 && have == size)
 		return -2;
 	x->dst = fopen(x->dst_path, "ab");
@@ -463,6 +599,8 @@ void xfer_abandon(dmc_xfer *x)
 	/* (crash recovery: the part kept, to continue it the next time) */
 	if (!x->keep_partial)
 		remove(x->dst_path);
+	else if (x->want_path[0])
+		part_remember(x->want_path, x->dst_path);
 	x->keep_partial = 0;
 }
 

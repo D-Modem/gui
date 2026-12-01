@@ -342,16 +342,22 @@ static void resume(void)
 	dmc_xfer_free(s);
 	dmc_xfer_free(r);
 
-	/* the same with the sender's ZCRECOV */
+	/* the sender's ZCRECOV alone: a file that is already there (not a
+	   part that this run kept) is not added to; a new file instead */
+	char two[700];
+	snprintf(two, sizeof(two), "%s/data (2).bin", dst);
 	write_file(got, big, 20000);
 	r = dmc_xfer_receive(DMC_XFER_ZMODEM, dst, NULL);
 	s = dmc_xfer_send_opt(DMC_XFER_ZMODEM, paths, 1, &o);
 	link2(s, r, 0);
 	dmc_xfer_get_status(r, &rs);
 	CHECK(!rs.result[0], "resume (ZCRECOV): '%s'", rs.result);
-	check_same(got, big, sizeof(big), 0, "resume (the sender's ZCRECOV)");
+	check_same(got, big, 20000, 0, "resume (ZCRECOV): the file there");
+	check_same(two, big, sizeof(big), 0, "resume (ZCRECOV): the new file");
 	dmc_xfer_free(s);
 	dmc_xfer_free(r);
+	remove(two);
+	write_file(got, big, sizeof(big));
 
 	/* there whole: skipped, and not made again as "data (2).bin" */
 	r = dmc_xfer_receive_opt(DMC_XFER_ZMODEM, dst, NULL, &o);
@@ -359,8 +365,6 @@ static void resume(void)
 	link2(s, r, 0);
 	dmc_xfer_get_status(r, &rs);
 	CHECK(!rs.result[0], "resume (whole): '%s'", rs.result);
-	char two[700];
-	snprintf(two, sizeof(two), "%s/data (2).bin", dst);
 	FILE *f = fopen(two, "rb");
 	CHECK(!f, "resume (whole): a second copy was made");
 	if (f)
@@ -393,6 +397,21 @@ static void resume(void)
 	CHECK(part && n > 0 && n < sizeof(big) && !memcmp(part, big, n),
 	      "resume: the part was not kept (%zu bytes)", n);
 	free(part);
+	dmc_xfer_free(s);
+	dmc_xfer_free(r);
+
+	/* the part that this run kept: the sender's ZCRECOV alone continues
+	   it (no new file) */
+	r = dmc_xfer_receive(DMC_XFER_ZMODEM, dst, NULL);
+	s = dmc_xfer_send_opt(DMC_XFER_ZMODEM, paths, 1, &o);
+	link2(s, r, 0);
+	dmc_xfer_get_status(r, &rs);
+	CHECK(!rs.result[0], "resume (ZCRECOV, a part of this run): '%s'", rs.result);
+	check_same(got, big, sizeof(big), 0, "resume (ZCRECOV, a part of this run)");
+	f = fopen(two, "rb");
+	CHECK(!f, "resume (ZCRECOV, a part of this run): a second copy was made");
+	if (f)
+		fclose(f);
 	dmc_xfer_free(s);
 	dmc_xfer_free(r);
 }

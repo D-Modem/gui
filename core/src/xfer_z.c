@@ -635,7 +635,7 @@ static int receive_file(struct z *z, const unsigned char *info, int len, int f0,
 	/* crash recovery (ours, or the sender's ZCRECOV): from the end of a
 	   part that is in the folder */
 	if (x->opt.resume || f0 == ZCRECOV) {
-		pos = xfer_create_resume(x, name, size);
+		pos = xfer_create_resume(x, name, size, x->opt.resume);
 		if (pos == -2) {
 			/* (there whole already) */
 			send_hex(z, hdr_pos(ZSKIP, 0));

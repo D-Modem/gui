@@ -73,6 +73,7 @@ struct dmc_xfer {
 	FILE *src;                      /* the file being sent */
 	FILE *dst;                      /* the file being received */
 	char dst_path[XFER_PATH], dst_name[XFER_NAME + 16];
+	char want_path[XFER_PATH];      /* the folder and the safe name asked for */
 	int keep_on_cancel;             /* plain text: what came is kept */
 	int keep_partial;               /* crash recovery: a part is kept */
 	dmc_xfer_options opt;
@@ -128,8 +129,18 @@ long long xfer_size_now(dmc_xfer *x);
 void xfer_create(dmc_xfer *x, const char *name);
 /* the same for crash recovery: a part of the file in the folder
    continued (its length, appended to), or a new one (0); -2 when the
-   file is there whole (size known), and nothing opened */
-long long xfer_create_resume(dmc_xfer *x, const char *name, long long size);
+   file is there whole (size known), and nothing opened.  With any_part
+   (the user's own resume option) any file of that name in the folder is
+   a part; without it (only the sender's ZCRECOV) only a part that a
+   receive of this run of the app kept is, and for a file that is already
+   there a new one is made ("name (2).ext") */
+long long xfer_create_resume(dmc_xfer *x, const char *name, long long size,
+			     int any_part);
+/* a received file's name made safe (n bytes in out): no path, no leading
+   or trailing dots and spaces, no characters that Windows refuses, and
+   not a DOS device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, with any
+   extension: "_" in front); "received" for a name with nothing left */
+void xfer_safe_name(const char *name, char *out, int n);
 /* whether the file now goes compressed with zstd (ZMODEM) */
 void xfer_zstd(dmc_xfer *x, int on);
 /* the user's skip of the file now, taken (once) */

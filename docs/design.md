@@ -186,7 +186,10 @@ text into the scrollback.
   button) puts the text on the clipboard. The text comes from
   `dmc_vt_text_range`. The app removes the blanks at the end of each line.
   The clipboard gets Unicode text and the text of the ANSI code page.
-- Paste to Host (Shift+Insert) types the clipboard text.
+- Paste to Host (Shift+Insert) types the clipboard text. The app removes
+  the bracketed paste markers (`ESC [ 200 ~`, `ESC [ 201 ~`) and the
+  control characters from the text. Only text, TAB and line ends go to the
+  remote side.
 
 `ascii.cpp` has the ASCII Setup dialog (Modem menu). `dmodem.ini` keeps
 the settings in the `[ascii]` section: `send_lf`, `echo`, `line_delay`,
@@ -320,10 +323,18 @@ protocols are:
 - ZMODEM crash recovery (`dmc_xfer_options.resume`, "ZMODEM with Crash
   Recovery" in the dialogs). The receiver continues a part of a file that
   is in the folder: it opens the file to add to it, and it sends ZRPOS with
-  the length of the part. The receiver also does this when the sender sets
-  ZF0 to ZCRECOV (`sz -r`). If the file is there whole, the receiver sends
+  the length of the part. If the file is there whole, the receiver sends
   ZSKIP. When a transfer stops, the receiver keeps the part that it
   received. The sender with this option sets ZF0 to ZCRECOV.
+  When only the sender sets ZF0 to ZCRECOV (`sz -r`), the receiver
+  continues only a part that a transfer kept while the app runs. For a
+  different file of that name in the folder, the receiver makes a new
+  file ("name (2).ext") and does not change the file that is there.
+- Received file names (`xfer_safe_name`): the receiver removes the path,
+  the dots and spaces at the start and at the end, and the characters that
+  Windows does not accept. A DOS device name (`CON`, `PRN`, `AUX`, `NUL`,
+  `COM1` to `COM9`, `LPT1` to `LPT9`, with or without an extension) gets a
+  `_` at the start (`_COM1.txt`).
 - ZMODEM with zstd (the specification is `docs/zmodem-zstd.md` in the
   D-Modem repository). The D-Modem BBS, GUI and app use this mode. The
   receiver sets `CANZSTD` (0x40) in ZF1 of its ZRINIT. The sender sets
