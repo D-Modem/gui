@@ -4,7 +4,7 @@
 #
 #     cmake -S . -B build/ppc -DCMAKE_TOOLCHAIN_FILE=cmake/macosx-legacy.cmake \
 #         -DMACOSX_LEGACY_ARCH=powerpc -DMACOSX_LEGACY_LLVM=/opt/llvm \
-#         -DMACOSX_LEGACY_SYSROOT=/opt/clang-dos/macosx10.4 \
+#         -DMACOSX_LEGACY_SYSROOT=/opt/clang-retro/macosx10.4 \
 #         -DMACOSX_LEGACY_CCTOOLS=/opt/cctools-ppc \
 #         -DCLANG_RETRO_MFC=/path/to/mfc -DDMODEM_GUI_WINPORT=ON
 #
