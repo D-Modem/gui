@@ -23,6 +23,19 @@
 
 #include "ppk.h"
 
+/*
+ * Set n bytes at p to zero. The writes go through a volatile pointer, thus
+ * the compiler cannot remove them when the buffer is not used again.
+ * Use this function to clear keys and other secret data.
+ */
+static void wipe(void *p, size_t n)
+{
+	volatile unsigned char *v = p;
+
+	while (n--)
+		*v++ = 0;
+}
+
 /* -- bytes -- */
 
 typedef struct {
@@ -75,10 +88,10 @@ static void put_str(out_t *o, const void *b, size_t n)
 static void out_free(out_t *o)
 {
 	if (o->p) {
-		memset(o->p, 0, o->cap);
+		wipe(o->p, o->cap);
 		free(o->p);
 	}
-	memset(o, 0, sizeof *o);
+	wipe(o, sizeof *o);
 }
 
 /* a big-endian uint32 at b */
@@ -193,7 +206,7 @@ static void sha_init(sha_t *c, int big)
 		0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
 		0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
 	};
-	memset(c, 0, sizeof *c);
+	wipe(c, sizeof *c);
 	c->big = big;
 	memcpy(c->h, big ? i2 : i1, big ? sizeof i2 : sizeof i1);
 }
@@ -234,7 +247,7 @@ static void sha_done(sha_t *c, unsigned char *out)
 		out[4 * i + 2] = (unsigned char)(c->h[i] >> 8);
 		out[4 * i + 3] = (unsigned char)c->h[i];
 	}
-	memset(c, 0, sizeof *c);
+	wipe(c, sizeof *c);
 }
 
 /* HMAC-SHA-256 (big) or HMAC-SHA-1 of data with key, into out */
@@ -245,7 +258,7 @@ static void hmac(int big, const unsigned char *key, size_t klen,
 	sha_t c;
 	int i;
 
-	memset(k, 0, sizeof k);
+	wipe(k, sizeof k);
 	if (klen > 64) {
 		sha_init(&c, big);
 		sha_add(&c, key, klen);
@@ -265,9 +278,9 @@ static void hmac(int big, const unsigned char *key, size_t klen,
 	sha_add(&c, pad, 64);
 	sha_add(&c, inner, big ? 32 : 20);
 	sha_done(&c, out);
-	memset(k, 0, sizeof k);
-	memset(pad, 0, sizeof pad);
-	memset(inner, 0, sizeof inner);
+	wipe(k, sizeof k);
+	wipe(pad, sizeof pad);
+	wipe(inner, sizeof inner);
 }
 
 /* -- AES-256, decryption, in CBC -- */
@@ -364,7 +377,7 @@ static void aes_decrypt(const aes_t *a, unsigned char *s)
 			m[3] = gmul(b0, 11) ^ gmul(b1, 13) ^ gmul(b2, 9) ^ gmul(b3, 14);
 		}
 	}
-	memset(t, 0, sizeof t);
+	wipe(t, sizeof t);
 }
 
 /* n bytes (whole blocks) decrypted in place, AES-256-CBC */
@@ -387,7 +400,7 @@ static void cbc_decrypt(const unsigned char *key, const unsigned char *iv,
 			p[i + j] ^= prev[j];
 		memcpy(prev, cur, 16);
 	}
-	memset(a, 0, sizeof *a);
+	wipe(a, sizeof *a);
 	free(a);
 }
 
@@ -479,7 +492,7 @@ static void b2_compress(b2_t *c, int last)
 /* BLAKE2b begun, outlen bytes (1 to 64) wanted, no key */
 static void b2_init(b2_t *c, size_t outlen)
 {
-	memset(c, 0, sizeof *c);
+	wipe(c, sizeof *c);
 	memcpy(c->h, B2IV, sizeof c->h);
 	c->h[0] ^= 0x01010000ULL ^ (uint64_t)outlen;
 	c->outlen = outlen;
@@ -513,12 +526,12 @@ static void b2_done(b2_t *c, unsigned char *out)
 	int i;
 
 	c->t += c->at;
-	memset(c->b + c->at, 0, 128 - c->at);
+	wipe(c->b + c->at, 128 - c->at);
 	b2_compress(c, 1);
 	for (i = 0; i < 8; i++)
 		st64(h + 8 * i, c->h[i]);
 	memcpy(out, h, c->outlen);
-	memset(c, 0, sizeof *c);
+	wipe(c, sizeof *c);
 }
 
 /* Argon2's H': a hash of any length (n) of in, into out */
@@ -554,7 +567,7 @@ static void hprime(unsigned char *out, uint32_t n, const unsigned char *in,
 	b2_init(&c, n);
 	b2_add(&c, v, 64);
 	b2_done(&c, out);
-	memset(v, 0, sizeof v);
+	wipe(v, sizeof v);
 }
 
 typedef struct { uint64_t v[128]; } block_t;
@@ -660,7 +673,7 @@ int dmc_argon2(int type, uint32_t mem_kib, uint32_t passes, uint32_t lanes,
 		block_load(&B[lane * q + 1], blk);
 	}
 
-	memset(&zero, 0, sizeof zero);
+	wipe(&zero, sizeof zero);
 	for (pass = 0; pass < passes; pass++) {
 		for (slice = 0; slice < 4; slice++) {
 			for (lane = 0; lane < lanes; lane++) {
@@ -669,7 +682,7 @@ int dmc_argon2(int type, uint32_t mem_kib, uint32_t passes, uint32_t lanes,
 				uint32_t cur = lane * q + slice * seg + start;
 
 				if (indep) {
-					memset(&input, 0, sizeof input);
+					wipe(&input, sizeof input);
 					input.v[0] = pass;
 					input.v[1] = lane;
 					input.v[2] = slice;
@@ -725,10 +738,10 @@ int dmc_argon2(int type, uint32_t mem_kib, uint32_t passes, uint32_t lanes,
 		st64(blk + 8 * i, addr.v[i]);
 	hprime(out, outlen, blk, 1024);
 
-	memset(blk, 0, sizeof blk);
-	memset(h0, 0, sizeof h0);
-	memset(&addr, 0, sizeof addr);
-	memset(B, 0, (size_t)m * sizeof *B);
+	wipe(blk, sizeof blk);
+	wipe(h0, sizeof h0);
+	wipe(&addr, sizeof addr);
+	wipe(B, (size_t)m * sizeof *B);
 	free(B);
 	return 0;
 }
@@ -910,7 +923,7 @@ static int key_fields(out_t *o, const unsigned char *pub, size_t publen,
 		memcpy(both, c, 32);
 		memcpy(both + 32, a, 32);
 		put_str(o, both, 64);
-		memset(both, 0, sizeof both);
+		wipe(both, sizeof both);
 	} else {
 		return -1;
 	}
@@ -1029,7 +1042,7 @@ int dmc_ppk_to_openssh(const char *text, const char *passphrase, char **out)
 		goto done;
 	}
 	pl = encrypted ? strlen(passphrase) : 0;
-	memset(keys, 0, sizeof keys);
+	wipe(keys, sizeof keys);
 
 	if (version == 3) {
 		if (encrypted) {
@@ -1077,7 +1090,7 @@ int dmc_ppk_to_openssh(const char *text, const char *passphrase, char **out)
 		if (encrypted)
 			sha_add(&c, passphrase, pl);
 		sha_done(&c, keys + 48);
-		memset(h, 0, sizeof h);
+		wipe(h, sizeof h);
 	}
 
 	if (encrypted) {
@@ -1111,8 +1124,8 @@ int dmc_ppk_to_openssh(const char *text, const char *passphrase, char **out)
 	*out = openssh_text(pub.p, pub.len, priv.p, priv.len, comment, commentlen);
 	r = *out ? 0 : -1;
 done:
-	memset(keys, 0, sizeof keys);
-	memset(got, 0, sizeof got);
+	wipe(keys, sizeof keys);
+	wipe(got, sizeof got);
 	out_free(&pub);
 	out_free(&priv);
 	out_free(&mac);
