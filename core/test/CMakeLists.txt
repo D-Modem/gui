@@ -3,6 +3,12 @@ target_link_libraries(dmodemctl_test PRIVATE dmodemctl)
 target_include_directories(dmodemctl_test PRIVATE ../src)
 add_test(NAME dmodemctl COMMAND dmodemctl_test ${CMAKE_CURRENT_SOURCE_DIR})
 
+# the names that received files get (all platforms)
+add_executable(safe_name_test safe_name_test.c)
+target_link_libraries(safe_name_test PRIVATE dmodemctl)
+target_include_directories(safe_name_test PRIVATE ../src)
+add_test(NAME safe_name COMMAND safe_name_test)
+
 # the file transfers: both ways in memory, and against lrzsz and C-Kermit
 # when they are installed (a pseudo-terminal: POSIX only)
 if(UNIX)

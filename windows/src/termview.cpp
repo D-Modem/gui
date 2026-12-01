@@ -960,6 +960,28 @@ static unsigned long from_ansi(unsigned char c)
 	return w;
 }
 
+/* the length of a bracketed paste marker (ESC [ 2 0 0 ~ or ESC [ 2 0 1 ~)
+   at p, or 0 (it stops at the text's end: no reads past its NUL) */
+template <typename C> static int paste_marker(const C *p)
+{
+	if (p[0] != 0x1b || p[1] != '[' || p[2] != '2' || p[3] != '0' ||
+	    (p[4] != '0' && p[4] != '1') || p[5] != '~')
+		return 0;
+	return 6;
+}
+
+/* whether a pasted character goes to the remote: text, TAB, CR and LF
+   do; the other C0 controls (ESC too), DEL and the C1 controls do not */
+static bool paste_keeps(unsigned long c)
+{
+	if (c == '\t' || c == '\n' || c == '\r')
+		return true;
+	return c >= 0x20 && c != 0x7f && !(c >= 0x80 && c <= 0x9f);
+}
+
+/* the clipboard's text to the remote, in bracketed paste if the remote
+   asked: line ends as CR, the paste markers and control characters in
+   the text removed (they could end the bracket early) */
 static void paste(TermView *t)
 {
 	if (!OpenClipboard(t->w))
@@ -971,6 +993,11 @@ static void paste(TermView *t)
 	const WCHAR *ws = h ? (const WCHAR *)GlobalLock(h) : NULL;
 	if (ws) {
 		for (const WCHAR *p = ws; *p; p++) {
+			int m = paste_marker(p);
+			if (m) {
+				p += m - 1;
+				continue;
+			}
 			if (*p == '\n' && p > ws && p[-1] == '\r')
 				continue;
 			unsigned long c = *p;
@@ -979,16 +1006,24 @@ static void paste(TermView *t)
 				c = 0x10000 + ((c - 0xd800) << 10) + (p[1] - 0xdc00);
 				p++;
 			}
-			send_cp(t, c == '\n' ? '\r' : c, 0);
+			if (paste_keeps(c))
+				send_cp(t, c == '\n' ? '\r' : c, 0);
 		}
 		GlobalUnlock(h);
 	} else if ((h = GetClipboardData(CF_TEXT)) != NULL) {
 		const char *s = (const char *)GlobalLock(h);
 		if (s) {
 			for (const char *p = s; *p; p++) {
+				int m = paste_marker(p);
+				if (m) {
+					p += m - 1;
+					continue;
+				}
 				if (*p == '\n' && p > s && p[-1] == '\r')
 					continue;
-				send_cp(t, *p == '\n' ? '\r' : from_ansi((unsigned char)*p), 0);
+				unsigned long c = *p == '\n' ? '\r' : from_ansi((unsigned char)*p);
+				if (c && paste_keeps(c))
+					send_cp(t, c, 0);
 			}
 			GlobalUnlock(h);
 		}
