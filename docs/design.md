@@ -425,6 +425,15 @@ socket (`--tcp 127.0.0.1:port`). The app keeps its settings in
 `~/.config/D-Modem/dmodem.ini` on Linux and
 `~/Library/Application Support/D-Modem/dmodem.ini` on macOS.
 
+On Windows 2000 and later, `dmodem.ini` keeps the SIP password protected
+with DPAPI (`CryptProtectData`, for the current user), as hex in the key
+`sip-password-protected`. Other users cannot read it, and the file does
+not open on another computer: then you must type the password again. The
+first start of this version moves a plain `sip-password` of an older
+version to `sip-password-protected` and removes the plain key. Windows 95,
+98, ME and NT 4.0 have no DPAPI, and the app on Linux and macOS has none:
+there `dmodem.ini` keeps the password in plain text in `sip-password`.
+
 The app gives the SIP account to dmodemd in its environment (`SIP_LOGIN`,
 `SIP_T38`, `SIP_V152`, `SIP_V150`, `SIP_SRTP`). It gives the country, the
 USB modem and the debug level as flags.

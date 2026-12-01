@@ -108,6 +108,198 @@ static void put_i(const char *ini, const char *key, int v)
 	put(ini, key, b);
 }
 
+/* The SIP password in dmodem.ini.
+ *
+ * On Windows 2000 and later the password is protected with DPAPI
+ * (CryptProtectData, for the current user only) and kept as hex under
+ * "sip-password-protected". Another user, or the same ini file on another
+ * computer, cannot read it. An older version kept the password in plain
+ * text under "sip-password": config_load() protects it and removes the
+ * plain copy (once).
+ *
+ * Windows 95, 98, ME and NT 4.0 have no DPAPI, and the app on Linux, macOS and Haiku (winport/) has none:
+ * there the password stays in plain text under "sip-password", as before.
+ */
+#define KEY_PASSWORD "sip-password"
+#define KEY_PROTECTED "sip-password-protected"
+
+#ifndef DMODEM_WINPORT
+/* Writes zeros over the n bytes at p. The writes go through a volatile
+   pointer, thus the compiler keeps them. */
+static void clear(void *p, size_t n)
+{
+	volatile unsigned char *b = (volatile unsigned char *)p;
+	while (n--)
+		*b++ = 0;
+}
+
+/* DATA_BLOB of wincrypt.h (old headers do not have it) */
+struct Blob {
+	DWORD size;
+	BYTE *data;
+};
+typedef BOOL(WINAPI *ProtectFn)(Blob *in, LPCWSTR desc, Blob *entropy,
+				void *reserved, void *prompt, DWORD flags,
+				Blob *out);
+typedef BOOL(WINAPI *UnprotectFn)(Blob *in, LPWSTR *desc, Blob *entropy,
+				  void *reserved, void *prompt, DWORD flags,
+				  Blob *out);
+/* CRYPTPROTECT_UI_FORBIDDEN: no dialog */
+#define PROTECT_NO_UI 0x1
+
+/* (an app-specific value that DPAPI mixes into the key: another app's
+   blob does not open as this one) */
+static char protect_entropy[] = "D-Modem SIP password";
+
+/* Gets CryptProtectData and CryptUnprotectData from crypt32.dll into
+   protect and unprotect. Returns false if the system does not have them
+   (Windows 95, 98, ME and NT 4.0 without the update). The DLL stays
+   loaded. */
+static bool dpapi(ProtectFn *protect, UnprotectFn *unprotect)
+{
+	static HMODULE lib;
+	static bool tried;
+	if (!tried) {
+		tried = true;
+		lib = LoadLibrary("crypt32.dll");
+	}
+	if (!lib)
+		return false;
+	*protect = (ProtectFn)(void (*)(void))GetProcAddress(lib, "CryptProtectData");
+	*unprotect = (UnprotectFn)(void (*)(void))GetProcAddress(lib, "CryptUnprotectData");
+	return *protect && *unprotect;
+}
+
+/* Protects the password pw with DPAPI for the current user and puts the
+   result as hex into out (n bytes). Returns false if there is no DPAPI,
+   if DPAPI fails or if out is too small. */
+static bool protect_password(const char *pw, char *out, size_t n)
+{
+	ProtectFn protect;
+	UnprotectFn unprotect;
+	if (!dpapi(&protect, &unprotect))
+		return false;
+	Blob in = { (DWORD)strlen(pw), (BYTE *)pw };
+	Blob ent = { (DWORD)strlen(protect_entropy), (BYTE *)protect_entropy };
+	Blob res = { 0, NULL };
+	if (!protect(&in, L"D-Modem", &ent, NULL, NULL, PROTECT_NO_UI, &res))
+		return false;
+	bool ok = res.size * 2 + 1 <= n;
+	if (ok) {
+		static const char hex[] = "0123456789abcdef";
+		for (DWORD i = 0; i < res.size; i++) {
+			out[2 * i] = hex[res.data[i] >> 4];
+			out[2 * i + 1] = hex[res.data[i] & 15];
+		}
+		out[res.size * 2] = '\0';
+	}
+	LocalFree(res.data);
+	return ok;
+}
+
+/* Gets the value 0-15 of the hex digit c into v. Returns false if c is
+   not a hex digit. */
+static bool hex_digit(char c, int *v)
+{
+	if (c >= '0' && c <= '9')
+		*v = c - '0';
+	else if (c >= 'a' && c <= 'f')
+		*v = c - 'a' + 10;
+	else if (c >= 'A' && c <= 'F')
+		*v = c - 'A' + 10;
+	else
+		return false;
+	return true;
+}
+
+/* Opens the hex that protect_password made and puts the password into
+   out (n bytes, always terminated). Returns false if there is no DPAPI,
+   if the hex is not correct, or if DPAPI cannot open it (for example,
+   another user protected it). Then out is empty. */
+static bool unprotect_password(const char *hexs, char *out, size_t n)
+{
+	ProtectFn protect;
+	UnprotectFn unprotect;
+	out[0] = '\0';
+	size_t len = strlen(hexs);
+	if (len == 0 || len % 2 || !dpapi(&protect, &unprotect))
+		return false;
+	BYTE *raw = (BYTE *)malloc(len / 2);
+	if (!raw)
+		return false;
+	for (size_t i = 0; i < len / 2; i++) {
+		int hi, lo;
+		if (!hex_digit(hexs[2 * i], &hi) ||
+		    !hex_digit(hexs[2 * i + 1], &lo)) {
+			free(raw);
+			return false;
+		}
+		raw[i] = (BYTE)(hi << 4 | lo);
+	}
+	Blob in = { (DWORD)(len / 2), raw };
+	Blob ent = { (DWORD)strlen(protect_entropy), (BYTE *)protect_entropy };
+	Blob res = { 0, NULL };
+	BOOL ok = unprotect(&in, NULL, &ent, NULL, NULL, PROTECT_NO_UI, &res);
+	free(raw);
+	if (!ok)
+		return false;
+	size_t k = res.size < n - 1 ? res.size : n - 1;
+	memcpy(out, res.data, k);
+	out[k] = '\0';
+	clear(res.data, res.size);
+	LocalFree(res.data);
+	return true;
+}
+#endif
+
+/* Writes the SIP password pw to the ini file: protected with DPAPI where
+   the system has it, and the other key removed. An empty password
+   removes both keys. */
+static void save_password(const char *ini, const char *pw)
+{
+#ifndef DMODEM_WINPORT
+	char hex[2048];
+	if (!pw[0]) {
+		put(ini, KEY_PROTECTED, NULL);
+		put(ini, KEY_PASSWORD, NULL);
+		return;
+	}
+	if (protect_password(pw, hex, sizeof(hex))) {
+		put(ini, KEY_PROTECTED, hex);
+		put(ini, KEY_PASSWORD, NULL);
+		return;
+	}
+	put(ini, KEY_PROTECTED, NULL);
+#endif
+	put(ini, KEY_PASSWORD, pw);
+}
+
+/* Reads the SIP password from the ini file into out (n bytes). A
+   protected password that does not open (another user, another
+   computer) gives an empty password: the user types it again. A plain
+   password of an older version is protected now, and its plain copy is
+   removed. */
+static void load_password(const char *ini, char *out, int n)
+{
+#ifndef DMODEM_WINPORT
+	char hex[2048];
+	get(ini, KEY_PROTECTED, "", hex, sizeof(hex));
+	if (hex[0]) {
+		unprotect_password(hex, out, (size_t)n);
+		return;
+	}
+#endif
+	get(ini, KEY_PASSWORD, "", out, n);
+#ifndef DMODEM_WINPORT
+	if (out[0]) {
+		ProtectFn protect;
+		UnprotectFn unprotect;
+		if (dpapi(&protect, &unprotect))
+			save_password(ini, out);
+	}
+#endif
+}
+
 void config_load(Config *c)
 {
 	char ini[MAX_PATH];
@@ -135,7 +327,7 @@ void config_load(Config *c)
 #endif
 	c->builtin = get_i(ini, "builtin", 1);
 	get(ini, "sip-user", "", c->sip_user, sizeof(c->sip_user));
-	get(ini, "sip-password", "", c->sip_password, sizeof(c->sip_password));
+	load_password(ini, c->sip_password, sizeof(c->sip_password));
 	get(ini, "sip-server", "", c->sip_server, sizeof(c->sip_server));
 	c->sip_anonymous = get_i(ini, "sip-anonymous", 0);
 	c->listen = get_i(ini, "listen", 0);
@@ -180,7 +372,7 @@ void config_save(const Config *c)
 	ini_path(ini, sizeof(ini));
 	put_i(ini, "line", c->line);
 	put(ini, "sip-user", c->sip_user);
-	put(ini, "sip-password", c->sip_password);
+	save_password(ini, c->sip_password);
 	put(ini, "sip-server", c->sip_server);
 	put_i(ini, "sip-anonymous", c->sip_anonymous);
 	put_i(ini, "listen", c->listen);
