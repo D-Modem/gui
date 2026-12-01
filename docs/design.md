@@ -532,7 +532,8 @@ If the system has libssh 0.11 or later (Linux), libssh and mbedTLS come from
 the system. If not, the build makes them from their release tarballs, and
 checks them by hash (`ssh/cmake/BundledLibssh.cmake`). The configure step
 downloads the tarballs. If a download fails, it tries again up to four
-times. This always occurs on
+times. If `DMODEM_DOWNLOAD_CACHE` names a directory that has the tarballs,
+the configure step uses them and does not download. This always occurs on
 Windows and macOS. A build with no libssh (`-DDMODEM_GUI_SSH=OFF`) runs the
 `ssh.exe` of Windows (Windows 10 1809 and later) in a pseudo console, if it
 finds it.

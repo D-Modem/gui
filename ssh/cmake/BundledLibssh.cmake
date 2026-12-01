@@ -11,15 +11,37 @@ set(DMODEM_LIBSSH_SHA256 7d8a1361bb094ec3f511964e78a5a4dba689b5986e112afabe4f4d0
 
 set(_prefix ${CMAKE_BINARY_DIR}/dmodem-libssh)
 
+# DMODEM_DOWNLOAD_CACHE (a CMake variable or an environment variable): a
+# directory that keeps the downloaded tarballs. CI keeps it with
+# actions/cache, so that a build does not download them each time.
+if(NOT DEFINED DMODEM_DOWNLOAD_CACHE AND DEFINED ENV{DMODEM_DOWNLOAD_CACHE})
+  file(TO_CMAKE_PATH "$ENV{DMODEM_DOWNLOAD_CACHE}" DMODEM_DOWNLOAD_CACHE)
+endif()
+
 # Summary: Download URL to FILE while configuring and check its SHA-256.
 # Try again after 5, 10, 20 and 40 s when the download fails: GitHub's
 # release-asset server sometimes sends an error (HTTP 618) for a short
-# time. ExternalProject then unpacks the local file.
+# time. If DMODEM_DOWNLOAD_CACHE has the file with the correct SHA-256,
+# copy it and do not download; keep a new download there.
+# ExternalProject then unpacks the local file.
 function(dmodem_ssh_download url file sha256)
   if(EXISTS ${file})
     file(SHA256 ${file} _have)
     if(_have STREQUAL sha256)
       return()
+    endif()
+  endif()
+  set(_cached "")
+  if(DMODEM_DOWNLOAD_CACHE)
+    get_filename_component(_name ${file} NAME)
+    set(_cached ${DMODEM_DOWNLOAD_CACHE}/${_name})
+    if(EXISTS ${_cached})
+      file(SHA256 ${_cached} _have)
+      if(_have STREQUAL sha256)
+        message(STATUS "download: ${_name} from ${DMODEM_DOWNLOAD_CACHE}")
+        configure_file(${_cached} ${file} COPYONLY)
+        return()
+      endif()
     endif()
   endif()
   set(_wait 5)
@@ -28,6 +50,9 @@ function(dmodem_ssh_download url file sha256)
       STATUS _st TLS_VERIFY ON)
     list(GET _st 0 _code)
     if(_code EQUAL 0)
+      if(_cached)
+        configure_file(${file} ${_cached} COPYONLY)
+      endif()
       return()
     endif()
     file(REMOVE ${file})
