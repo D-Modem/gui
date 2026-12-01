@@ -32,13 +32,17 @@ concurrency:
   group: nightly
   cancel-in-progress: false
 
+# (read only by default; the one job gets what it needs)
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 jobs:
   nightly:
     runs-on: ubuntu-24.04
+    # (the release and its tag: contents; the build's artifacts: actions)
+    permissions:
+      contents: write
+      actions: read
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
