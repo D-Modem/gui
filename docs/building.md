@@ -214,8 +214,8 @@ The workflow `.github/workflows/d-modem-bump.yml` keeps the submodule
 branch of D-Modem changes, one time each day, or when you start it
 manually. It opens a pull request that moves the submodule. Build
 (`.github/workflows/build.yml`) builds and tests the app in that pull
-request. The workflow merges the pull request when all checks pass. Then
-Build runs on `main`, and the next nightly release has the new app. If a
-check fails, the pull request stays open for a person. The workflow needs
+request. The workflow does not merge the pull request: a person reviews
+it and merges it when all checks pass. Then Build runs on `main`, and the
+next nightly release has the new app. The workflow needs
 a `DMODEM_BUMP_TOKEN` secret. The header of the workflow gives the
 necessary permissions.
