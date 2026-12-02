@@ -15,7 +15,7 @@ test (`core/test`, which CI runs with ASan and UBSan).
 
 | Part | What it does |
 | --- | --- |
-| `dmc_session` | The AT conversation: a queue of commands and their responses, the state of the call from the result codes (RING, CONNECT, NO CARRIER), caller ID, the escape (`+++` with its guard times) and the hang-up, and the byte stream for the terminal |
+| `dmc_session` | The AT conversation: a queue of commands and their responses, the state of the call from the result codes (RING, CONNECT, NO CARRIER), caller ID, the escape (`+++` with its guard times) and the hang-up, and the byte stream for the terminal. On a COM port, the app gives the DCD (`dmc_carrier`): the DCD tells the end of a call, and a hang-up turns DTR off (`dmc_dtr`) before it uses the escape |
 | `dmc_model` | The settings of the modem from AT!M, with the check of each setting and the command that sets it |
 | `dmc_path` | The connection path at the top of the Settings page: the terminal, the modem, the line and what the line reaches. For each step, its role, name, state and setting, from the line settings and the state of the session |
 | `dmc_diag` | The statistics of the last call from AT#UD, as labelled rows (with the V.58 code tables decoded) |

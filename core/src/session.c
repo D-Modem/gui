@@ -12,7 +12,10 @@
  * lines the user types in the terminal move the call's state too.
  *
  * Online, the bytes are the call's data and only NO CARRIER is looked
- * for; while a configurator runs, only the OK that ends it (or the
+ * for.  When the app gives the modem's DCD (dmc_carrier()), the DCD
+ * tells when the call ends, and a NO CARRIER line in the call's data is
+ * data; a hang-up then turns DTR off (dmc_dtr()) before it uses the
+ * escape.  While a configurator runs, only the OK that ends it (or the
  * ERROR that refuses it).  Results need the modem's verbose result
  * codes (V1, its default).
  *
@@ -38,6 +41,8 @@
 #define GUARD_MS 1100
 /* how long after the escape its OK may take */
 #define ESCAPE_OK_MS 3000
+/* how long DTR stays off for a hang-up before the escape is used */
+#define DTR_HANG_MS 3000
 /* RINGs are this far apart at most (a ring cadence is 6 s) */
 #define RING_GAP_MS 8000
 /* a line longer than this keeps only its end (a configurator's
@@ -112,7 +117,7 @@ struct event {
 };
 
 /* the steps of a hang-up from online */
-enum { HANG_NONE, HANG_GUARD, HANG_ESCAPED };
+enum { HANG_NONE, HANG_GUARD, HANG_ESCAPED, HANG_DTR };
 
 struct dmc_session {
 	int state;
@@ -135,6 +140,13 @@ struct dmc_session {
 	int64_t hang_at;
 	/* the user typed +++ online */
 	int user_escape;
+	/* the modem's DCD as the app last gave it (dmc_carrier()); dcd_real
+	   is set when the DCD was off, so the DCD follows the carrier (&C1,
+	   not &C0); nc_drop: the DCD ended the call, so the modem's next
+	   NO CARRIER line is not a second event */
+	int dcd, dcd_real, nc_drop;
+	/* DTR off for a hang-up (dmc_dtr()) */
+	int dtr_off;
 	int64_t ring_until;
 	char *connect_text, *caller_number, *caller_name;
 	int connect_rate;
@@ -213,6 +225,7 @@ static void set_state(dmc_session *s, int state)
 	if (state == DMC_IDLE || state == DMC_CLOSED) {
 		s->hang = HANG_NONE;
 		s->user_escape = 0;
+		s->dtr_off = 0;
 	}
 	push_event(s, DMC_EV_STATE, 0, 1, "", "");
 }
@@ -295,6 +308,7 @@ void dmc_open(dmc_session *s, int64_t now_ms)
 	buf_clear(&s->typed);
 	s->now = now_ms;
 	s->hang = HANG_NONE;
+	s->dcd = s->dcd_real = s->nc_drop = s->dtr_off = 0;
 	voice_reset(s);
 	set_state(s, DMC_IDLE);
 }
@@ -478,11 +492,19 @@ void dmc_hangup(dmc_session *s)
 	}
 	switch (s->state) {
 	case DMC_ONLINE:
-		if (s->hang == HANG_NONE) {
+		if (s->hang != HANG_NONE)
+			break;
+		if (s->dcd_real && s->dcd) {
+			/* DTR off: the modem hangs up (&D2) and its DCD goes
+			   off.  The escape is the fallback (dmc_poll()) */
+			s->hang = HANG_DTR;
+			s->dtr_off = 1;
+			s->hang_at = s->now + DTR_HANG_MS;
+		} else {
 			s->hang = HANG_GUARD;
 			s->hang_at = s->now + GUARD_MS;
-			set_state(s, DMC_HANGING_UP);
 		}
+		set_state(s, DMC_HANGING_UP);
 		break;
 	case DMC_DIALING:
 	case DMC_ANSWERING:
@@ -698,12 +720,22 @@ static void line_in(dmc_session *s, const char *l)
 		}
 		return;
 	}
-	/* online: the call's data, but for its end */
+	/* the DCD ended the call: the modem's own NO CARRIER after it */
+	if (s->nc_drop && *l) {
+		s->nc_drop = 0;
+		if (s->state == DMC_IDLE && !strcmp(l, "NO CARRIER"))
+			return;
+	}
+	/* online: the call's data, but for its end.  With the DCD, a
+	   NO CARRIER line is data: the DCD tells the end (dmc_carrier()) */
 	if (s->state == DMC_ONLINE ||
-	    (s->state == DMC_HANGING_UP && s->hang == HANG_GUARD)) {
+	    (s->state == DMC_HANGING_UP &&
+	     (s->hang == HANG_GUARD || s->hang == HANG_DTR))) {
 		if (!strcmp(l, "NO CARRIER")) {
-			set_state(s, DMC_IDLE);
-			push_event(s, DMC_EV_RESULT, 0, 0, "", l);
+			if (!s->dcd_real) {
+				set_state(s, DMC_IDLE);
+				push_event(s, DMC_EV_RESULT, 0, 0, "", l);
+			}
 		} else if (!strcmp(l, "OK") && s->user_escape) {
 			s->user_escape = 0;
 			set_state(s, DMC_ONLINE_COMMAND);
@@ -714,7 +746,7 @@ static void line_in(dmc_session *s, const char *l)
 		if (!strcmp(l, "OK")) {
 			s->hang = HANG_NONE;
 			enqueue(s, "ATH", 0, 0, 0, 1);
-		} else if (!strcmp(l, "NO CARRIER")) {
+		} else if (!strcmp(l, "NO CARRIER") && !s->dcd_real) {
 			set_state(s, DMC_IDLE);
 			push_event(s, DMC_EV_RESULT, 0, 0, "", l);
 		}
@@ -873,7 +905,13 @@ int dmc_poll(dmc_session *s, int64_t now_ms)
 	int64_t next = -1;
 	if (s->state == DMC_CLOSED)
 		return -1;
-	if (s->hang == HANG_GUARD && now_ms >= s->hang_at) {
+	if (s->hang == HANG_DTR && now_ms >= s->hang_at) {
+		/* the DCD stays on (&D0, or no DTR): DTR on again, and the
+		   escape */
+		s->dtr_off = 0;
+		s->hang = HANG_GUARD;
+		s->hang_at = now_ms + GUARD_MS;
+	} else if (s->hang == HANG_GUARD && now_ms >= s->hang_at) {
 		buf_adds(&s->out, "+++");
 		s->hang = HANG_ESCAPED;
 		s->hang_at = now_ms + GUARD_MS + ESCAPE_OK_MS;
@@ -946,6 +984,35 @@ int dmc_poll(dmc_session *s, int64_t now_ms)
 	if (next > 0x7fffffff)
 		next = 0x7fffffff;
 	return (int)next;
+}
+
+/* The app gives the modem's DCD.  The first DCD off makes the session
+   use the DCD for the end of a call, and DTR for a hang-up.  A DCD that
+   goes off ends the call. */
+void dmc_carrier(dmc_session *s, int on)
+{
+	int was = s->dcd;
+	if (s->state == DMC_CLOSED)
+		return;
+	s->dcd = on != 0;
+	if (s->dcd)
+		return;
+	s->dcd_real = 1;
+	if (!was)
+		return;
+	if (s->state == DMC_ONLINE || s->state == DMC_ONLINE_COMMAND ||
+	    s->state == DMC_HANGING_UP) {
+		set_state(s, DMC_IDLE);
+		push_event(s, DMC_EV_RESULT, 0, 0, "", "NO CARRIER");
+		s->nc_drop = 1;
+	}
+}
+
+/* Gives the DTR level that the session wants: 0 while a hang-up holds
+   DTR off, else 1. */
+int dmc_dtr(const dmc_session *s)
+{
+	return !s->dtr_off;
 }
 
 void dmc_send(dmc_session *s, const char *data, int n)

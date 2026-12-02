@@ -56,7 +56,7 @@ extern "C" {
 #endif
 
 /* the library's version: major * 10000 + minor * 100 + patch */
-#define DMC_VERSION 10300
+#define DMC_VERSION 10400
 DMC_API int dmc_version(void);
 
 /*
@@ -163,9 +163,20 @@ DMC_API int dmc_command(dmc_session *s, const char *cmd, int flags,
 /* dial a number (ATD), answer (ATA): a tag as dmc_command()'s */
 DMC_API int dmc_dial(dmc_session *s, const char *number);
 DMC_API int dmc_answer(dmc_session *s);
-/* hang up whatever the state: online, the escape (+++, with its guard
-   times) and ATH; dialling, a key to stop it; else ATH */
+/* hang up whatever the state: online, DTR off when the app gives the
+   DCD (dmc_carrier()) and the escape (+++, with its guard times) and
+   ATH if the DCD stays on or there is no DCD; dialling, a key to stop
+   it; else ATH */
 DMC_API void dmc_hangup(dmc_session *s);
+/* the modem's DCD (1 on, 0 off), when the app can read it (a COM port):
+   give it each time it changes.  After the first DCD off, the DCD tells
+   the end of a call (a NO CARRIER line in the call's data is data), and
+   dmc_hangup() turns DTR off before it uses the escape.  Without
+   dmc_carrier(), the NO CARRIER line and the escape are all there is */
+DMC_API void dmc_carrier(dmc_session *s, int on);
+/* the DTR level that the session wants (1 on, 0 off): 0 while a
+   hang-up holds DTR off.  An app that can set DTR sets it to this */
+DMC_API int dmc_dtr(const dmc_session *s);
 
 DMC_API int dmc_state(const dmc_session *s);
 /* the state's name for people: "Idle", "Dialling", "Online" */
