@@ -2,6 +2,8 @@
 
 # D-Modem desktop app
 
+[![part of D-Modem suite](https://raw.githubusercontent.com/D-Modem/brand/main/badges/d-modem-suite.svg)](https://github.com/D-Modem)
+
 The D-Modem desktop app is one Win32 app for Windows, macOS, Linux and
 Haiku. The
 site of the app is <https://d-modem.github.io/gui/>.
