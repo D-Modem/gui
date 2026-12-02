@@ -251,6 +251,67 @@ static void test_unsolicited(void)
 	dmc_session_free(s);
 }
 
+/* a call on a COM port with the DCD: a NO CARRIER line in the data is
+   data, the DCD ends the call, a hang-up turns DTR off, and the escape
+   when the DCD stays on */
+static void test_carrier(void)
+{
+	dmc_session *s = dmc_session_new();
+	dmc_event ev;
+	dmc_open(s, 0);
+	dmc_carrier(s, 0);
+	CHECK(dmc_dtr(s) == 1);
+	dmc_dial(s, "1");
+	out(s);
+	feed(s, "ATD1\r\r\nCONNECT 28800\r\n");
+	dmc_carrier(s, 1);
+	CHECK(dmc_state(s) == DMC_ONLINE);
+	feed(s, "data\r\nNO CARRIER\r\n");
+	CHECK(dmc_state(s) == DMC_ONLINE);
+	/* the hang-up: DTR off, the DCD off, DTR on again */
+	dmc_poll(s, 100);
+	while (dmc_next_event(s, &ev))
+		;
+	dmc_hangup(s);
+	CHECK(dmc_state(s) == DMC_HANGING_UP);
+	CHECK(dmc_dtr(s) == 0);
+	CHECK_STR(out(s), "");
+	feed(s, "NO CARRIER\r\n");
+	CHECK(dmc_state(s) == DMC_HANGING_UP);
+	dmc_carrier(s, 0);
+	CHECK(dmc_state(s) == DMC_IDLE);
+	CHECK(dmc_dtr(s) == 1);
+	CHECK(next_of(s, DMC_EV_RESULT, &ev));
+	CHECK_STR(ev.result, "NO CARRIER");
+	/* the modem's own NO CARRIER after the DCD: no second event */
+	feed(s, "\r\nNO CARRIER\r\n");
+	CHECK(!next_of(s, DMC_EV_RESULT, &ev));
+	/* the DCD stays on (&D0): DTR on again, then the escape */
+	feed(s, "\r\nRING\r\n\r\nCONNECT 9600\r\n");
+	dmc_carrier(s, 1);
+	CHECK(dmc_state(s) == DMC_ONLINE);
+	dmc_poll(s, 1000);
+	dmc_hangup(s);
+	CHECK(dmc_dtr(s) == 0);
+	dmc_poll(s, 4100);
+	CHECK(dmc_dtr(s) == 1);
+	CHECK_STR(out(s), "");
+	dmc_poll(s, 5300);
+	CHECK_STR(out(s), "+++");
+	feed(s, "\r\nOK\r\n");
+	dmc_poll(s, 5400);
+	CHECK_STR(out(s), "ATH\r");
+	feed(s, "ATH\r\r\nOK\r\n");
+	CHECK(dmc_state(s) == DMC_IDLE);
+	/* the far end hangs up: the DCD */
+	feed(s, "\r\nRING\r\n\r\nCONNECT 9600\r\n");
+	dmc_carrier(s, 1);
+	CHECK(dmc_state(s) == DMC_ONLINE);
+	dmc_carrier(s, 0);
+	CHECK(dmc_state(s) == DMC_IDLE);
+	dmc_session_free(s);
+}
+
 /* what the user types: ATD, the configurator */
 static void test_typed(void)
 {
@@ -1331,6 +1392,7 @@ int main(int argc, char **argv)
 	test_pages();
 	test_call();
 	test_unsolicited();
+	test_carrier();
 	test_typed();
 	test_model(dir);
 	test_diag(dir);

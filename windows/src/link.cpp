@@ -42,6 +42,7 @@ static HANDLE proc, proc_out;           /* dmodemd, its stdout and stderr */
 static char proc_line[1024];
 static int proc_n;
 static char port_out[8192];             /* what the DTE has yet to take */
+static int com_dtr = 1;                 /* the COM port's DTR now */
 static int port_out_n;
 /* the counts of bytes that went to the modem and came from it, for the
    icon in the notification area (tray.cpp) */
@@ -217,6 +218,7 @@ static bool open_com(const char *name)
 	t.ReadIntervalTimeout = MAXDWORD;
 	t.WriteTotalTimeoutConstant = 1000;
 	SetCommTimeouts(com, &t);
+	com_dtr = 1;
 	opened(name);
 	return true;
 }
@@ -659,6 +661,24 @@ static void port_write()
 	port_out_n -= sent;
 }
 
+/* Gives the modem's DCD on the COM port to the session, and sets the
+   DTR of the port to the level that the session wants (a hang-up turns
+   DTR off).  A TCP link has no control lines: the session then uses the
+   NO CARRIER line and the escape. */
+static void com_lines()
+{
+#ifndef DMODEM_WINPORT
+	if (com == INVALID_HANDLE_VALUE)
+		return;
+	DWORD ms = 0;
+	if (GetCommModemStatus(com, &ms))
+		dmc_carrier(app.s, (ms & MS_RLSD_ON) != 0);
+	int dtr = dmc_dtr(app.s);
+	if (dtr != com_dtr && EscapeCommFunction(com, dtr ? SETDTR : CLRDTR))
+		com_dtr = dtr;
+#endif
+}
+
 static void port_read()
 {
 	char buf[4096];
@@ -732,7 +752,9 @@ void link_pump()
 	if (!link_open())
 		return;
 	port_read();
+	com_lines();
 	dmc_poll(app.s, now_ms());
+	com_lines();
 	char buf[4096];
 	int n;
 	/* (what the DTE can't take yet waits in the session) */
