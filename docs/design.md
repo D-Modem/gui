@@ -435,8 +435,17 @@ version to `sip-password-protected` and removes the plain key. Windows 95,
 there `dmodem.ini` keeps the password in plain text in `sip-password`.
 
 The app gives the SIP account to dmodemd in its environment (`SIP_LOGIN`,
-`SIP_T38`, `SIP_V152`, `SIP_V150`, `SIP_SRTP`). It gives the country, the
-USB modem and the debug level as flags.
+`SIP_T38`, `SIP_V152`, `SIP_V150`, `SIP_SRTP`, `SIP_ACCEPT_FROM`). It gives
+the country, the USB modem and the debug level as flags.
+
+**Hosts that can call** in the Line Settings dialog is `SIP_ACCEPT_FROM`
+(`accept-from` in `dmodem.ini`). With an account, the modem accepts calls
+only from the registrar of the account. Some providers send calls from
+other hosts. For such a provider, type the hosts: addresses
+(`192.0.2.10`), networks (`198.51.100.0/24`) or host names, separated by
+commas or spaces. `any` accepts calls from all hosts. Without an account,
+the modem accepts calls from all hosts, unless you type hosts. The app
+gives the same setting to the built-in modem (`sip_accept_from`).
 
 The app can also use a modem that already runs: a TCP address or a COM
 port. On Linux and macOS, it can also be a device path (`/dev/ttyUSB0`,

@@ -78,7 +78,7 @@ BEGIN
     END
 END
 
-IDD_LINE DIALOG 0, 0, 300, 332
+IDD_LINE DIALOG 0, 0, 300, 348
 STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Line Settings"
 FONT 8, "MS Shell Dlg"
@@ -95,37 +95,39 @@ BEGIN
     AUTOCHECKBOX    "Fax over &T.38", IDC_L_T38, 20, 84, 120, 10, WS_TABSTOP
     AUTOCHECKBOX    "Mark calls as modem data (V.15&2)", IDC_L_V152, 140, 84, 152, 10, WS_TABSTOP
     AUTOCHECKBOX    "Modem relay (V.15&0.1)", IDC_L_V150, 20, 96, 120, 10, WS_TABSTOP
-    LTEXT           "C&ountry:", -1, 20, 112, 60, 8
-    EDITTEXT        IDC_L_COUNTRY, 84, 110, 80, 12, ES_AUTOHSCROLL
-    LTEXT           "(empty for the USA)", -1, 170, 112, 120, 8
-    LTEXT           "USB &modem:", -1, 20, 128, 60, 8
-    EDITTEXT        IDC_L_USB, 84, 126, 80, 12, ES_AUTOHSCROLL
-    LTEXT           "(auto, or empty for SIP)", -1, 170, 128, 120, 8
-    LTEXT           "dmodemd.e&xe:", -1, 20, 144, 60, 8
-    EDITTEXT        IDC_L_PATH, 84, 142, 152, 12, ES_AUTOHSCROLL
-    PUSHBUTTON      "&Browse...", IDC_L_BROWSE, 240, 141, 52, 14
-    AUTORADIOBUTTON "dmodemd on &another computer, or as a service (TCP)", IDC_L_TCP, 8, 164, 284, 10, WS_TABSTOP
-    LTEXT           "&Address:", -1, 20, 180, 60, 8
-    EDITTEXT        IDC_L_ADDRESS, 84, 178, 120, 12, ES_AUTOHSCROLL
-    AUTORADIOBUTTON "A modem on a &serial port", IDC_L_COM, 8, 198, 284, 10, WS_TABSTOP
-    LTEXT           "P&ort:", -1, 20, 214, 60, 8
-    COMBOBOX        IDC_L_PORT, 84, 212, 80, 120, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Bits per s&econd:", -1, 172, 214, 58, 8
-    COMBOBOX        IDC_L_BPS, 232, 212, 60, 160, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Data b&its:", -1, 20, 230, 60, 8
-    COMBOBOX        IDC_L_DATA, 84, 228, 30, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Parit&y:", -1, 120, 230, 28, 8
-    COMBOBOX        IDC_L_PARITY, 150, 228, 50, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Stop bi&ts:", -1, 206, 230, 40, 8
-    COMBOBOX        IDC_L_STOP, 248, 228, 44, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "&Flow control:", -1, 20, 246, 60, 8
-    COMBOBOX        IDC_L_FLOW, 84, 244, 80, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "&Look for a modem", IDC_L_FIND, 212, 243, 80, 14
-    LTEXT           "", IDC_L_FOUND, 20, 260, 272, 16
-    LTEXT           "Commands when the modem &opens:", -1, 8, 280, 140, 8
-    EDITTEXT        IDC_L_INIT, 8, 290, 284, 12, ES_AUTOHSCROLL
-    DEFPUSHBUTTON   "OK", IDOK, 186, 312, 50, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 242, 312, 50, 14
+    LTEXT           "&Hosts that can call:", -1, 20, 112, 72, 8
+    EDITTEXT        IDC_L_ACCEPT, 96, 110, 196, 12, ES_AUTOHSCROLL
+    LTEXT           "C&ountry:", -1, 20, 128, 60, 8
+    EDITTEXT        IDC_L_COUNTRY, 84, 126, 80, 12, ES_AUTOHSCROLL
+    LTEXT           "(empty for the USA)", -1, 170, 128, 120, 8
+    LTEXT           "USB &modem:", -1, 20, 144, 60, 8
+    EDITTEXT        IDC_L_USB, 84, 142, 80, 12, ES_AUTOHSCROLL
+    LTEXT           "(auto, or empty for SIP)", -1, 170, 144, 120, 8
+    LTEXT           "dmodemd.e&xe:", -1, 20, 160, 60, 8
+    EDITTEXT        IDC_L_PATH, 84, 158, 152, 12, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Browse...", IDC_L_BROWSE, 240, 157, 52, 14
+    AUTORADIOBUTTON "dmodemd on &another computer, or as a service (TCP)", IDC_L_TCP, 8, 180, 284, 10, WS_TABSTOP
+    LTEXT           "&Address:", -1, 20, 196, 60, 8
+    EDITTEXT        IDC_L_ADDRESS, 84, 194, 120, 12, ES_AUTOHSCROLL
+    AUTORADIOBUTTON "A modem on a &serial port", IDC_L_COM, 8, 214, 284, 10, WS_TABSTOP
+    LTEXT           "P&ort:", -1, 20, 230, 60, 8
+    COMBOBOX        IDC_L_PORT, 84, 228, 80, 120, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Bits per s&econd:", -1, 172, 230, 58, 8
+    COMBOBOX        IDC_L_BPS, 232, 228, 60, 160, CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Data b&its:", -1, 20, 246, 60, 8
+    COMBOBOX        IDC_L_DATA, 84, 244, 30, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Parit&y:", -1, 120, 246, 28, 8
+    COMBOBOX        IDC_L_PARITY, 150, 244, 50, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Stop bi&ts:", -1, 206, 246, 40, 8
+    COMBOBOX        IDC_L_STOP, 248, 244, 44, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Flow control:", -1, 20, 262, 60, 8
+    COMBOBOX        IDC_L_FLOW, 84, 260, 80, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "&Look for a modem", IDC_L_FIND, 212, 259, 80, 14
+    LTEXT           "", IDC_L_FOUND, 20, 276, 272, 16
+    LTEXT           "Commands when the modem &opens:", -1, 8, 296, 140, 8
+    EDITTEXT        IDC_L_INIT, 8, 306, 284, 12, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 186, 328, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 242, 328, 50, 14
 END
 
 IDD_SETTING DIALOG 0, 0, 240, 110

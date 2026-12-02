@@ -317,7 +317,10 @@ static bool start_dmodemd()
 		_snprintf(login, sizeof(login), "SIP_LOGIN=%s:%s@%s",
 			  c.sip_user, c.sip_password, c.sip_server);
 	login[sizeof(login) - 1] = '\0';
-	const char *add[6];
+	char accept[600];
+	_snprintf(accept, sizeof(accept), "SIP_ACCEPT_FROM=%s", c.accept_from);
+	accept[sizeof(accept) - 1] = '\0';
+	const char *add[8];
 	int k = 0;
 	if (!c.usb[0])
 		add[k++] = login;
@@ -327,6 +330,10 @@ static bool start_dmodemd()
 		add[k++] = "SIP_V152=no";
 	if (c.v150)
 		add[k++] = "SIP_V150=yes";
+	/* (none: dmodemd's default, or SIP_ACCEPT_FROM of the app's
+	   environment) */
+	if (!c.usb[0] && c.accept_from[0])
+		add[k++] = accept;
 	add[k] = NULL;
 	char *env = environment(add);
 
@@ -444,6 +451,9 @@ static bool start_embedded()
 		e.sip_t38 = c.t38;
 		e.sip_v152 = c.v152;
 		e.sip_v150 = c.v150;
+#ifdef DMODEM_EMBED_HAS_ACCEPT_FROM
+		e.sip_accept_from = c.accept_from;
+#endif
 	}
 	/* the line's measurements, kept from call to call */
 	char data[MAX_PATH];

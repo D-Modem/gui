@@ -334,6 +334,7 @@ void config_load(Config *c)
 	c->t38 = get_i(ini, "t38", 1);
 	c->v152 = get_i(ini, "v152", 1);
 	c->v150 = get_i(ini, "v150", 0);
+	get(ini, "accept-from", "", c->accept_from, sizeof(c->accept_from));
 	get(ini, "country", "", c->country, sizeof(c->country));
 	get(ini, "usb", "", c->usb, sizeof(c->usb));
 	get(ini, "dmodemd", "", c->dmodemd, sizeof(c->dmodemd));
@@ -379,6 +380,7 @@ void config_save(const Config *c)
 	put_i(ini, "t38", c->t38);
 	put_i(ini, "v152", c->v152);
 	put_i(ini, "v150", c->v150);
+	put(ini, "accept-from", c->accept_from);
 	put(ini, "country", c->country);
 	put(ini, "usb", c->usb);
 	put(ini, "dmodemd", c->dmodemd);
@@ -484,7 +486,8 @@ static void enable(HWND d)
 	};
 	static const int dmodemd_ids[] = {
 		IDC_L_ANONYMOUS, IDC_L_LISTEN,
-		IDC_L_T38, IDC_L_V152, IDC_L_V150, IDC_L_COUNTRY, IDC_L_USB,
+		IDC_L_T38, IDC_L_V152, IDC_L_V150, IDC_L_ACCEPT,
+		IDC_L_COUNTRY, IDC_L_USB,
 		IDC_L_PATH, IDC_L_BROWSE, 0
 	};
 	for (int i = 0; dmodemd_ids[i]; i++)
@@ -632,6 +635,7 @@ static BOOL CALLBACK line_proc(HWND d, UINT m, WPARAM wp, LPARAM lp)
 		check(d, IDC_L_T38, c->t38);
 		check(d, IDC_L_V152, c->v152);
 		check(d, IDC_L_V150, c->v150);
+		SetDlgItemText(d, IDC_L_ACCEPT, c->accept_from);
 		SetDlgItemText(d, IDC_L_COUNTRY, c->country);
 		SetDlgItemText(d, IDC_L_USB, c->usb);
 		SetDlgItemText(d, IDC_L_PATH, c->dmodemd);
@@ -696,6 +700,8 @@ static BOOL CALLBACK line_proc(HWND d, UINT m, WPARAM wp, LPARAM lp)
 			c->t38 = checked(d, IDC_L_T38);
 			c->v152 = checked(d, IDC_L_V152);
 			c->v150 = checked(d, IDC_L_V150);
+			GetDlgItemText(d, IDC_L_ACCEPT, c->accept_from,
+				       sizeof(c->accept_from));
 			GetDlgItemText(d, IDC_L_COUNTRY, c->country, sizeof(c->country));
 			GetDlgItemText(d, IDC_L_USB, c->usb, sizeof(c->usb));
 			GetDlgItemText(d, IDC_L_PATH, c->dmodemd, sizeof(c->dmodemd));

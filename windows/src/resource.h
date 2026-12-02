@@ -162,6 +162,7 @@
 #define IDC_L_FLOW      923
 #define IDC_L_FIND      924
 #define IDC_L_FOUND     925
+#define IDC_L_ACCEPT    926
 
 /* the Change Setting dialog */
 #define IDD_SETTING     950
