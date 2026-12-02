@@ -196,6 +196,18 @@ MFC for this build:
 
     cmake -S . -B build && cmake --build build && ctest --test-dir build
 
+You can also use `make`. The `Makefile` only calls CMake:
+
+    make                       # cmake -B build, then cmake --build build
+    make <target>...           # build only these targets
+    make test                  # build, then run the tests (ctest)
+    sudo make install          # cmake --install build
+    sudo make install <name>   # install only this component (make components)
+
+For a cross build, give the settings to `make`. For example:
+`make BUILD_DIR=build/win98 TOOLCHAIN=cmake/clang-retro.cmake CMAKE_ARGS="-DCLANG_RETRO_CONFIG=win98"`.
+The comments at the top of the `Makefile` tell about all settings.
+
 ## Notes
 
 The first CMake build downloads libssh and mbedTLS for SSH. This always
