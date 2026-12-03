@@ -78,6 +78,11 @@ struct Config {
 	   they are, from "Anonymous" */
 	int sip_anonymous;
 	int listen, t38, v152, v150;
+	/* the hosts that can call, in addition to the registrar
+	   (dmodemd's SIP_ACCEPT_FROM): addresses, networks and host names,
+	   separated by commas or spaces; "any": all hosts; "": only the
+	   registrar (with no account: all hosts) */
+	char accept_from[512];
 	char country[64];
 	char usb[64];                   /* --usb, "" for a SIP line */
 	char dmodemd[MAX_PATH];         /* dmodemd.exe, "" next to the app */
