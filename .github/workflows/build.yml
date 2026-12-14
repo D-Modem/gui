@@ -28,9 +28,9 @@ jobs:
     name: Library and SSH tests (Linux)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
@@ -80,11 +80,11 @@ jobs:
     name: Windows 95 and later, the modem built in (clang-retro, win32-picolibc)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
@@ -118,7 +118,7 @@ jobs:
             exit 1
           fi
           "$CLANG_RETRO/bin/llvm-nm" build/win9x/windows/dmodem.exe | grep -q dmodem_embed_start
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-windows-9x
           path: build/win9x/windows/dmodem.exe
@@ -130,11 +130,11 @@ jobs:
     name: Windows 98 SE and later, the modem built in (clang-retro, win98)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
@@ -153,7 +153,7 @@ jobs:
         run: |
           t="$CLANG_RETRO/share/clang-retro"; [ -d "$t" ] || t="$CLANG_RETRO/share/clang-dos"
           python3 "$t/check-imports.py" build/win98/windows/dmodem.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-windows-98
           path: build/win98/windows/dmodem.exe
@@ -162,11 +162,11 @@ jobs:
     name: Windows 7 and later (clang-retro)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
@@ -188,7 +188,7 @@ jobs:
           export WINEDEBUG=-all WINEPREFIX="$RUNNER_TEMP/wine"
           wineboot -i >/dev/null 2>&1 || true
           ctest --test-dir build/win7 --output-on-failure
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-windows
           path: build/win7/windows/dmodem.exe
@@ -200,15 +200,15 @@ jobs:
     name: Windows app on Linux, the modem built in (clang-retro MFC's Win32 layer)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/mfc
           path: mfc
@@ -231,7 +231,7 @@ jobs:
         run: xvfb-run -a winport/test/smoke.sh build/winport/dmodem-win32
       - name: Package
         run: tar -C build/winport -czf dmodem-win32-linux-x86_64.tar.gz dmodem-win32
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-win32-linux
           path: dmodem-win32-linux-x86_64.tar.gz
@@ -256,15 +256,15 @@ jobs:
             artifact: dmodem-win32-macos-x86_64
             min: "10.13"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/mfc
           path: mfc
@@ -307,7 +307,7 @@ jobs:
           ctest --test-dir build --output-on-failure -R '^(dmodemctl|xfer)$'
       - name: Package
         run: tar -C build/winport -czf dmodem-macos-${{ matrix.arch }}.tar.gz D-Modem.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
           path: dmodem-macos-${{ matrix.arch }}.tar.gz
@@ -320,11 +320,11 @@ jobs:
     needs: winport-macos
     runs-on: macos-15
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: dmodem-win32-macos
           path: arm64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: dmodem-win32-macos-x86_64
           path: x86_64
@@ -367,7 +367,7 @@ jobs:
           sleep 8
           pgrep -fl 'D-Modem.app/Contents/MacOS/D-Modem'
           pkill -f 'D-Modem.app/Contents/MacOS/D-Modem' || true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           path: src
           sparse-checkout: winport
@@ -389,7 +389,7 @@ jobs:
           test -L "$dev/Applications"
           test -f "$dev/.DS_Store"
           hdiutil detach "$dev"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-win32-macos-universal
           path: dmodem-macos-universal.dmg
@@ -403,15 +403,15 @@ jobs:
     name: Windows app on Haiku, the modem built in (clang-retro MFC's Win32 layer)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/mfc
           path: mfc
@@ -422,7 +422,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             cmake ninja-build clang lld llvm libzstd1 python3
       - name: Haiku packages cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: haiku-packages
           key: haiku-packages-${{ hashFiles('external/D-Modem/platforms/haiku/haiku_sysroot.py') }}
@@ -439,7 +439,7 @@ jobs:
         run: llvm-nm build/winport/dmodem | grep -q dmodem_embed_start
       - name: Package
         run: tar -C build/winport -czf dmodem-haiku-x86_64.tar.gz dmodem
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-haiku
           path: dmodem-haiku-x86_64.tar.gz
@@ -459,24 +459,24 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/mfc
           path: mfc
           submodules: recursive
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/dos-sdk
           path: dos-sdk
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/macosx-sdk
           path: macosx-sdk
@@ -505,7 +505,7 @@ jobs:
         run: |
           sh dos-sdk/packaging/get-toolchain.sh -s macosx10.4 "$RUNNER_TEMP/sysroots"
           echo "MACOSX_LEGACY_SYSROOT=$RUNNER_TEMP/sysroots/macosx10.4" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         id: cctools
         with:
           path: ${{ runner.temp }}/cctools-ppc
@@ -563,7 +563,7 @@ jobs:
         # (zip keeps the executable bits: the Finder of Mac OS X 10.4
         # extracts the file with a double-click)
         run: cd out && zip -r -y -X ../dmodem-macosx10.4.zip D-Modem.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-win32-macosx-legacy
           path: dmodem-macosx10.4.zip
@@ -577,10 +577,10 @@ jobs:
     needs: winport-macosx-legacy
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           sparse-checkout: winport
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: dmodem-win32-macosx-legacy
           path: zip
@@ -599,7 +599,7 @@ jobs:
           lipo -archs "$dev/D-Modem.app/Contents/MacOS/D-Modem"
           test -L "$dev/Applications"
           hdiutil detach "$dev"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-win32-macosx-legacy-dmg
           path: dmodem-macosx10.4.dmg
@@ -617,24 +617,24 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GCC_VERSION: 15.2.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           submodules: true
       - name: Download cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/mfc
           path: mfc
           submodules: recursive
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/mac-sdk
           path: mac-sdk
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           repository: clang-retro/picolibc
           path: picolibc
@@ -657,7 +657,7 @@ jobs:
           echo "MACOS9_LLVM=$RUNNER_TEMP/llvm" >> "$GITHUB_ENV"
           echo "MACOS9_SDK=$PWD/mac-sdk" >> "$GITHUB_ENV"
           echo "SDK_REV=$(git -C mac-sdk rev-parse HEAD)-$(git -C picolibc rev-parse HEAD)" >> "$GITHUB_ENV"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         id: maclibs
         with:
           path: mac-sdk/lib
@@ -696,7 +696,7 @@ jobs:
           mkdir -p out
           cp "$f" out/dmodem-win32-macos9.bin
           ls -l out
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmodem-win32-macos9
           path: out/dmodem-win32-macos9.bin
