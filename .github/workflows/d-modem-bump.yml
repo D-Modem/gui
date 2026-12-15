@@ -61,7 +61,7 @@ jobs:
           fi
 
       # (the workflow's read-only token, not kept in .git/config)
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false

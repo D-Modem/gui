@@ -48,7 +48,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: The newest build of main
         id: pick
@@ -56,7 +56,7 @@ jobs:
         env:
           FORCE: ${{ inputs.force || 'false' }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: steps.pick.outputs.skip == 'false'
         with:
           run-id: ${{ steps.pick.outputs.run_build_yml }}
