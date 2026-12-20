@@ -25,6 +25,9 @@
 # then turn on GitHub's auto-merge for the pull request. With no required
 # checks on main, GitHub's auto-merge merges immediately, before the
 # checks run.
+#
+# The steps are in the shared D-Modem bump workflow (D-Modem/.github,
+# d-modem-bump.yml).
 name: D-Modem bump
 
 on:
@@ -34,98 +37,13 @@ on:
     types: [d-modem-main]
   workflow_dispatch:
 
-# (one bump at a time: a second run waits for the first)
-concurrency:
-  group: d-modem-bump
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
-env:
-  BRANCH: bot/d-modem-bump
-
 jobs:
   bump:
-    runs-on: ubuntu-24.04
-    # (a hung step stops here, not at GitHub's 6 hours)
-    timeout-minutes: 15
-    steps:
-      - name: Token present
-        env:
-          TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::No DMODEM_BUMP_TOKEN secret (see this workflow's header)"
-            exit 1
-          fi
-
-      # (the workflow's read-only token, not kept in .git/config)
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: D-Modem's latest main
-        id: bump
-        run: |
-          git submodule update --init external/D-Modem
-          old=$(git -C external/D-Modem rev-parse HEAD)
-          git -C external/D-Modem fetch --quiet origin main
-          new=$(git -C external/D-Modem rev-parse FETCH_HEAD)
-          echo "old=$old" >> "$GITHUB_OUTPUT"
-          echo "new=$new" >> "$GITHUB_OUTPUT"
-          if [ "$old" = "$new" ]; then
-            echo "Already at D-Modem main ${new:0:7}"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git -C external/D-Modem checkout --quiet "$new"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          {
-            echo 'log<<EOF'
-            git -C external/D-Modem log --oneline --no-merges "$old..$new" | head -50
-            echo 'EOF'
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Commit and push
-        id: commit
-        if: steps.bump.outputs.changed == 'true'
-        env:
-          OLD: ${{ steps.bump.outputs.old }}
-          NEW: ${{ steps.bump.outputs.new }}
-          TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$BRANCH"
-          git add external/D-Modem
-          git commit -m "Bump D-Modem to ${NEW:0:7}" \
-            -m "external/D-Modem: ${OLD:0:7} -> ${NEW:0:7} (D-Modem's main)." \
-            -m "Signed-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
-          # (the token for this push only, as actions/checkout passes it;
-          # not written to .git/config)
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push --force origin "$BRANCH"
-
-      - name: Pull request
-        id: pr
-        if: steps.bump.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-          OLD: ${{ steps.bump.outputs.old }}
-          NEW: ${{ steps.bump.outputs.new }}
-          LOG: ${{ steps.bump.outputs.log }}
-        run: |
-          body=$(printf 'Moves `external/D-Modem` to D-Modem main: [`%s..%s`](https://github.com/D-Modem/D-Modem/compare/%s...%s)\n\n```\n%s\n```\n\nOpened by the D-Modem bump workflow (`.github/workflows/d-modem-bump.yml`). Review it and merge it when the checks pass.\n' \
-            "${OLD:0:7}" "${NEW:0:7}" "$OLD" "$NEW" "$LOG")
-          title="Bump D-Modem to ${NEW:0:7}"
-          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
-          if [ -n "$pr" ]; then
-            gh pr edit "$pr" --title "$title" --body "$body"
-          else
-            gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"
-            pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
-          fi
-          echo "number=$pr" >> "$GITHUB_OUTPUT"
+    uses: D-Modem/.github/.github/workflows/d-modem-bump.yml@main
+    with:
+      auto-merge: false
+    secrets:
+      token: ${{ secrets.DMODEM_BUMP_TOKEN }}
