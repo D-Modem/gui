@@ -8,8 +8,12 @@
 #
 # The files are not signed: Windows SmartScreen and macOS Gatekeeper
 # show a warning for them. The release has only the files of this
-# build: nightly-publish.sh removes the files that the build did not
+# build: the publish removes the files that the build did not
 # make (for example the old Linux GTK app and the old macOS SwiftUI app).
+#
+# The steps are in the shared Nightly workflow (D-Modem/.github,
+# nightly.yml). .github/scripts/nightly-files.sh makes the file list and
+# the release notes.
 name: Nightly
 
 on:
@@ -27,101 +31,18 @@ on:
         type: boolean
         default: false
 
-# (one at a time: a second run waits for the first)
-concurrency:
-  group: nightly
-  cancel-in-progress: false
-
-# (read only by default; the one job gets what it needs)
 permissions:
   contents: read
 
 jobs:
   nightly:
-    runs-on: ubuntu-24.04
-    # (the release and its tag: contents; the build's artifacts: actions)
     permissions:
       contents: write
       actions: read
-    timeout-minutes: 20
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: The newest build of main
-        id: pick
-        run: .github/scripts/nightly-pick.sh build.yml
-        env:
-          FORCE: ${{ inputs.force || 'false' }}
-
-      - uses: actions/download-artifact@v7
-        if: steps.pick.outputs.skip == 'false'
-        with:
-          run-id: ${{ steps.pick.outputs.run_build_yml }}
-          github-token: ${{ github.token }}
-          path: dl
-
-      - name: Files
-        if: steps.pick.outputs.skip == 'false'
-        env:
-          SHA: ${{ steps.pick.outputs.sha }}
-          RUN: ${{ steps.pick.outputs.run_build_yml }}
-        run: |
-          mkdir out
-          take() {  # take ARTIFACT FILE [NAME]: copy it if the build made it
-            if [ -f "dl/$1/$2" ]; then cp "dl/$1/$2" "out/${3:-$2}"; else echo "- \`${3:-$2}\`" >> missing; fi
-          }
-          take dmodem-windows-9x dmodem.exe dmodem-win9x.exe
-          take dmodem-windows-98 dmodem.exe dmodem-win98.exe
-          take dmodem-windows dmodem.exe dmodem-win7.exe
-          take dmodem-win32-linux dmodem-win32-linux-x86_64.tar.gz
-          take dmodem-win32-macos-universal dmodem-macos-universal.dmg
-          take dmodem-win32-macosx-legacy-dmg dmodem-macosx10.4.dmg
-          take dmodem-win32-macosx-legacy dmodem-macosx10.4.zip
-          take dmodem-win32-macos9 dmodem-win32-macos9.bin
-          take dmodem-haiku dmodem-haiku-x86_64.tar.gz
-          (cd out && sha256sum * > SHA256SUMS)
-          ls -l out
-          {
-            echo "The newest build of \`main\`, from commit $SHA ([build run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$RUN))."
-            echo "This is not a stable release. The files are not signed."
-            echo
-            echo "| File | What it is |"
-            echo "| --- | --- |"
-            echo "| \`dmodem-win9x.exe\` | The Windows app with the modem built in, for Windows 95, 98, ME, NT 4.0 and later (no C runtime DLL; Windows 95 needs Winsock 2) |"
-            echo "| \`dmodem-win98.exe\` | The Windows app with the modem built in, for Windows 98 SE, ME, 2000 and later (on msvcrt.dll) |"
-            echo "| \`dmodem-win7.exe\` | The Windows app for Windows 7 and later, with the modem built in |"
-            echo "| \`dmodem-win32-linux-x86_64.tar.gz\` | The app on Linux (X11) with the modem built in, x86_64 |"
-            echo "| \`dmodem-macos-universal.dmg\` | The app on macOS with the modem built in: D-Modem.app (with \`dmodemd\`) in a disk image, for Apple silicon (arm64, macOS 11 and later) and Intel (x86_64, macOS 10.13 and later) |"
-            echo "| \`dmodem-macosx10.4.dmg\` | The app on Mac OS X 10.4 (Tiger) and later with the modem built in: D-Modem.app (with \`dmodemd\`) in a disk image, for PowerPC and Intel (i386). Not tested on a Mac yet |"
-            echo "| \`dmodem-macosx10.4.zip\` | The same D-Modem.app for Mac OS X 10.4 in a zip file, if the disk image does not open |"
-            echo "| \`dmodem-win32-macos9.bin\` | The app on Mac OS 9 (PowerPC) with the modem built in, in MacBinary. Not tested on a Mac yet |"
-            echo "| \`dmodem-haiku-x86_64.tar.gz\` | The app on Haiku R1/beta6 and later with the modem built in, x86_64. Needs \`pkgman install libusb\` |"
-            echo "| \`SHA256SUMS\` | The SHA-256 of each file |"
-            if [ -f missing ]; then
-              echo
-              echo "This build did not make these files:"
-              cat missing
-            fi
-          } > notes.md
-
-      # The step uses the DMODEM_BUMP_TOKEN organization secret
-      # (Contents: read and write on D-Modem/gui, refer to
-      # d-modem-bump.yml) if it is available. If that token fails (for
-      # example "HTTP 403: Resource not accessible by personal access
-      # token"), the next step tries again with the GITHUB_TOKEN of this
-      # workflow. The script updates the release in place, so a failed
-      # try does not delete it.
-      - name: Publish
-        id: publish
-        if: steps.pick.outputs.skip == 'false' && env.HAS_BUMP_TOKEN == 'true'
-        continue-on-error: true
-        env:
-          HAS_BUMP_TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN != '' }}
-          GH_TOKEN: ${{ secrets.DMODEM_BUMP_TOKEN }}
-        run: .github/scripts/nightly-publish.sh "${{ steps.pick.outputs.sha }}" notes.md out
-      - name: Publish (GITHUB_TOKEN)
-        if: steps.pick.outputs.skip == 'false' && steps.publish.outcome != 'success'
-        run: .github/scripts/nightly-publish.sh "${{ steps.pick.outputs.sha }}" notes.md out
+    uses: D-Modem/.github/.github/workflows/nightly.yml@main
+    with:
+      workflows: build.yml
+      force: ${{ inputs.force || false }}
+    secrets:
+      # (the release events then start other workflows)
+      publish-token: ${{ secrets.DMODEM_BUMP_TOKEN }}
