@@ -88,7 +88,7 @@ jobs:
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
+      - uses: clang-retro/toolchain/.github/actions/setup-toolchain@main
         id: clang-retro
       - name: Packages
         run: |
@@ -139,7 +139,7 @@ jobs:
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
+      - uses: clang-retro/toolchain/.github/actions/setup-toolchain@main
         id: clang-retro
       - name: Packages
         run: |
@@ -171,7 +171,7 @@ jobs:
         with:
           path: dl-cache
           key: downloads-${{ github.job }}-${{ runner.os }}-${{ hashFiles('ssh/cmake/BundledLibssh.cmake', 'external/D-Modem/cmake/libusb.cmake') }}
-      - uses: clang-retro/dos-sdk/.github/actions/setup-toolchain@main
+      - uses: clang-retro/toolchain/.github/actions/setup-toolchain@main
         id: clang-retro
       - name: Packages
         run: |
@@ -449,8 +449,9 @@ jobs:
   # (i386), as one fat program, over the Mac OS X 10.0-10.5 port of
   # clang-retro MFC (cmake/macosx-legacy.cmake). All of it builds on
   # Linux: clang of clang-retro/llvm (its llvm-prebuilt release, which
-  # has emulated TLS for 10.4), the macosx10.4 sysroot of dos-sdk (libc++
-  # and the builtins), the Mac OS X 10.4 SDK of clang-retro/macosx-sdk
+  # has emulated TLS for 10.4), the macosx10.4 sysroot of the
+  # clang-retro/toolchain releases (libc++ and the builtins), the Mac OS
+  # X 10.4 SDK of clang-retro/macosx-sdk
   # (built from its main branch: stub libraries, start files and
   # headers, with no file from Apple), and ld64 and ar for PowerPC
   # (dos-sdk's scripts/build-cctools-ppc.sh, kept in the cache).
@@ -477,6 +478,12 @@ jobs:
         with:
           repository: clang-retro/dos-sdk
           path: dos-sdk
+      # (packaging/get-toolchain.sh: the sysroots of the toolchain releases)
+      - uses: actions/checkout@v7
+        with:
+          repository: clang-retro/toolchain
+          path: toolchain
+          sparse-checkout: packaging
       - uses: actions/checkout@v7
         with:
           repository: clang-retro/macosx-sdk
@@ -504,7 +511,7 @@ jobs:
           echo "MACOSX_LEGACY_LLVM=$RUNNER_TEMP/llvm" >> "$GITHUB_ENV"
       - name: The macosx10.4 sysroot (libc++ and the builtins)
         run: |
-          sh dos-sdk/packaging/get-toolchain.sh -s macosx10.4 "$RUNNER_TEMP/sysroots"
+          sh toolchain/packaging/get-toolchain.sh -s macosx10.4 "$RUNNER_TEMP/sysroots"
           echo "MACOSX_LEGACY_SYSROOT=$RUNNER_TEMP/sysroots/macosx10.4" >> "$GITHUB_ENV"
       - uses: actions/cache@v6
         id: cctools
