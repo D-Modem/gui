@@ -9,7 +9,7 @@ Refer to [The built-in modem](embedded-modem.md).
 
 We build the app for Windows with clang-retro. Get its toolchain
 package (`clang-retro-linux-x86_64.tar.xz` or `clang-retro-windows-x86_64.zip`,
-from the [nightly release](https://github.com/clang-retro/dos-sdk/releases/tag/nightly)).
+from the [nightly release](https://github.com/clang-retro/toolchain/releases/tag/nightly)).
 Then set `CLANG_RETRO` to the directory of the package. Each build needs the
 submodule (`git submodule update --init`) for the built-in modem:
 
@@ -98,7 +98,8 @@ Mac OS X 10.0-10.5 port of clang-retro MFC and the toolchain file
 - clang of [clang-retro/llvm](https://github.com/clang-retro/llvm) (its
   `llvm-prebuilt` release). The clang of the clang-retro toolchain package can be too
   old: it must have emulated TLS for Mac OS X 10.4.
-- The `macosx10.4` sysroot of [clang-retro/dos-sdk](https://github.com/clang-retro/dos-sdk):
+- The `macosx10.4` sysroot of the clang-retro toolchain releases: in a checkout of
+  [clang-retro/toolchain](https://github.com/clang-retro/toolchain), run
   `sh packaging/get-toolchain.sh -s macosx10.4 DIR`. It has libc++, the
   builtins and `MacOSX10.4.sdk`, the 10.4 SDK of
   [clang-retro/macosx-sdk](https://github.com/clang-retro/macosx-sdk).
@@ -138,10 +139,10 @@ macOS and the background `winport/data/dmg-background-legacy.png`.
 
 Mac OS X 10.0 on PowerPC is not complete yet. To try it, set
 `MACOSX_LEGACY_VERSION=10.0`, `MACOSX_LEGACY_SYSROOT` to the `macosx10.0`
-sysroot of dos-sdk (libc++ for 10.0), and `MACOSX_LEGACY_SDK` to a 10.0
+sysroot of the clang-retro toolchain releases (libc++ for 10.0), and `MACOSX_LEGACY_SDK` to a 10.0
 sysroot of clang-retro/macosx-sdk with libc99 in it
 (`scripts/build-c99-macosx.sh` of dos-sdk). Copy
-`lib/darwin/libclang_rt.ppc_osx.a` of the dos-sdk sysroot into
+`lib/darwin/libclang_rt.ppc_osx.a` of that sysroot into
 `lib/darwin` of the resource directory of clang
 (`clang -print-resource-dir`). The link stops because the C library of
 10.0 does not have some functions.

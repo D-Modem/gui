@@ -649,7 +649,7 @@ Windows 95 to Windows 11:
   make the pipe from dmodemd non-inheritable.
 - clang-retro builds the app (`cmake/clang-retro.cmake`, a CMake toolchain
   file), as CI does. Its toolchain package comes from the
-  `clang-retro/dos-sdk/.github/actions/setup-toolchain` action, or from
+  `clang-retro/toolchain/.github/actions/setup-toolchain` action, or from
   `packaging/get-toolchain.sh` in that repository. `CLANG_RETRO` is the
   directory of the package. `CLANG_RETRO_CONFIG` is the `--config` file:
   - `win32-picolibc` (the default): Windows 95, 98, ME, NT 4.0 and later.

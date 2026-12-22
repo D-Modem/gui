@@ -12,7 +12,7 @@
 #   MACOSX_LEGACY_ARCH     powerpc or i386
 #   MACOSX_LEGACY_LLVM     clang of clang-retro/llvm (the llvm-prebuilt
 #                          release), with emulated TLS for Mac OS X 10.4
-#   MACOSX_LEGACY_SYSROOT  the macosx10.4 sysroot of clang-retro/dos-sdk
+#   MACOSX_LEGACY_SYSROOT  the macosx10.4 sysroot of clang-retro/toolchain
 #                          (packaging/get-toolchain.sh -s macosx10.4): libc++,
 #                          the builtins, and MacOSX10.4.sdk in it
 #   MACOSX_LEGACY_CCTOOLS  Apple's ld64 and ar for PowerPC
@@ -20,7 +20,7 @@
 # These are optional:
 #   MACOSX_LEGACY_VERSION  the oldest Mac OS X version: 10.4 (default) or
 #                          10.0 (PowerPC only). For 10.0, MACOSX_LEGACY_SYSROOT
-#                          is the macosx10.0 sysroot of dos-sdk: libc++ for
+#                          is the macosx10.0 sysroot of toolchain: libc++ for
 #                          10.0, and MacOSX10.0.sdk with libc99 in it.
 #   MACOSX_LEGACY_SDK      the Mac OS X SDK of that version: a sysroot of
 #                          clang-retro/macosx-sdk (build-sysroot.sh 10.4).
