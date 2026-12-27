@@ -3,14 +3,14 @@
 # clang-retro MFC, on Linux.
 #
 #     cmake -S . -B build/macos9 -DCMAKE_TOOLCHAIN_FILE=cmake/macos9.cmake \
-#         -DMACOS9_LLVM=/opt/llvm -DMACOS9_SDK=/path/to/mac-sdk \
+#         -DMACOS9_LLVM=~/retro -DMACOS9_SDK=~/retro/macos-classic \
 #         -DCLANG_RETRO_MFC=/path/to/mfc -DDMODEM_GUI_WINPORT=ON
 #
 # You need these:
-#   MACOS9_LLVM      clang of clang-retro/llvm (the llvm-prebuilt release)
-#   MACOS9_SDK       a clang-retro/mac-sdk checkout, with its runtime, C and
-#                    C++ libraries in lib/ (runtime/build.sh,
-#                    runtime/build-libc.sh, runtime/build-libstdcxx.sh)
+#   MACOS9_LLVM      the clang-retro toolchain (the directory that has bin/)
+#   MACOS9_SDK       the classic Mac OS sysroot of clang-retro/mac-sdk
+#                    (macos-classic of the toolchain release), or a mac-sdk
+#                    checkout with its runtime, C library and libc++ in lib/
 #   CLANG_RETRO_MFC  a clang-retro/mfc checkout (port/compat/macos)
 # The environment variables of the same names also set them.
 #
@@ -36,7 +36,7 @@ list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES MACOS9_LLVM MACOS9_SDK CLANG_RE
 
 set(MACOS9_TARGET powerpc-apple-macos9)
 set(_lib "${MACOS9_SDK}/lib")
-# The headers: GCC's C++ library of mac-sdk, port/compat/macos of
+# The headers: LLVM's C++ library (libc++) of mac-sdk, port/compat/macos of
 # clang-retro MFC (the POSIX declarations that picolibc does not have),
 # the C library, then the Toolbox. These are mandatory arguments of the
 # compilers, with the target: a -DCMAKE_C_FLAGS of a project or an
@@ -46,8 +46,8 @@ set(_common -isystem ${CLANG_RETRO_MFC}/port/compat/macos -isystem ${_lib}/inclu
   -femulated-tls -ffunction-sections -fdata-sections)
 set(CMAKE_C_COMPILER "${MACOS9_LLVM}/bin/clang" "--target=${MACOS9_TARGET}" ${_common})
 set(CMAKE_CXX_COMPILER "${MACOS9_LLVM}/bin/clang++" "--target=${MACOS9_TARGET}"
-  -nostdinc++ -isystem ${_lib}/include/c++/15.2.0/${MACOS9_TARGET}
-  -isystem ${_lib}/include/c++/15.2.0 ${_common} -fexceptions -frtti)
+  -nostdinc++ -isystem ${_lib}/include/c++/v1/${MACOS9_TARGET}
+  -isystem ${_lib}/include/c++/v1 ${_common} -fexceptions -frtti)
 set(CMAKE_AR "${MACOS9_LLVM}/bin/llvm-ar")
 set(CMAKE_RANLIB "${MACOS9_LLVM}/bin/llvm-ranlib")
 
@@ -60,11 +60,11 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(MACOS9_APP_SIZE 16384 CACHE STRING "The partition of a program, in KB")
 find_program(MACOS9_PYTHON NAMES python3 python REQUIRED)
 # (macapp.py adds the C++ library only for C++ sources, not for objects:
-# a C++ program names libstdc++.a and libunwind.a, which throws the
-# exceptions, itself)
+# a C++ program names libc++.a, libc++abi.a and libunwind.a, which
+# throws the exceptions, itself)
 set(_macapp "${CMAKE_COMMAND} -E env CLANG=${MACOS9_LLVM}/bin/clang ${MACOS9_PYTHON} ${MACOS9_SDK}/tools/macapp.py --cpu ppc --size ${MACOS9_APP_SIZE} --name <TARGET_NAME> -o <TARGET> -- <OBJECTS> <LINK_LIBRARIES>")
 set(CMAKE_C_LINK_EXECUTABLE "${_macapp}")
-set(CMAKE_CXX_LINK_EXECUTABLE "${_macapp} ${_lib}/ppc/libstdc++.a ${_lib}/ppc/libunwind.a")
+set(CMAKE_CXX_LINK_EXECUTABLE "${_macapp} ${_lib}/ppc/libc++.a ${_lib}/ppc/libc++abi.a ${_lib}/ppc/libunwind.a")
 
 set(CMAKE_FIND_ROOT_PATH "${_lib}")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
