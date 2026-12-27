@@ -395,8 +395,8 @@ jobs:
           name: dmodem-win32-macos-universal
           path: dmodem-macos-universal.dmg
 
-  # The app for Haiku (x86_64), cross-built on Linux with the runner's
-  # clang against a sysroot of Haiku's own packages (D-Modem's
+  # The app for Haiku (x86_64), cross-built on Linux with Clang 20
+  # against a sysroot of Haiku's own packages (D-Modem's
   # platforms/haiku/haiku_sysroot.py, which checks them against the
   # repositories' SHA-256). Nothing here runs the app: that needs a
   # Haiku guest. Refer to docs/haiku.md.
@@ -417,11 +417,14 @@ jobs:
           repository: clang-retro/mfc
           path: mfc
           submodules: recursive
+      # Clang 19 or later: the <format> of Haiku's libstdc++ 15 does not
+      # compile with the Clang 18 of Ubuntu 24.04. D-Modem's haiku.cmake
+      # finds clang-20 before the unversioned clang.
       - name: Packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build clang lld llvm libzstd1 python3
+        uses: D-Modem/.github/actions/apt@main
+        with:
+          packages: >-
+            cmake ninja-build clang-20 lld-20 llvm-20 libzstd1 python3
       - name: Haiku packages cache
         uses: actions/cache@v6
         with:
@@ -437,7 +440,7 @@ jobs:
             -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc"
           cmake --build build --target dmodem-win32
       - name: The built-in modem is in the app
-        run: llvm-nm build/winport/dmodem | grep -q dmodem_embed_start
+        run: llvm-nm-20 build/winport/dmodem | grep -q dmodem_embed_start
       - name: Package
         run: tar -C build/winport -czf dmodem-haiku-x86_64.tar.gz dmodem
       - uses: actions/upload-artifact@v7
