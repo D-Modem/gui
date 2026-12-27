@@ -77,7 +77,7 @@ jobs:
   # Both Windows builds use clang-retro (https://clang-retro.github.io/),
   # its toolchain package from its setup-toolchain action, on Linux
   windows-9x:
-    name: Windows 95 and later, the modem built in (clang-retro, win32-picolibc)
+    name: Windows 95 and later (clang-retro, win32-picolibc)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -128,7 +128,7 @@ jobs:
   # Windows 98 SE, ME, 2000 and later. (The Windows 95 build above has
   # the modem too, on picolibc and libc++.)
   windows-98:
-    name: Windows 98 SE and later, the modem built in (clang-retro, win98)
+    name: Windows 98 SE and later (clang-retro, win98)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -198,7 +198,7 @@ jobs:
   # Win32 layer of clang-retro MFC, with the modem built in
   # (external/D-Modem)
   winport-linux:
-    name: Windows app on Linux, the modem built in (clang-retro MFC's Win32 layer)
+    name: Linux (MFC)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -241,7 +241,7 @@ jobs:
   # runner has Apple silicon: it builds the x86_64 app with
   # CMAKE_OSX_ARCHITECTURES=x86_64 (winport/CMakeLists.txt).
   winport-macos:
-    name: Windows app on macOS (${{ matrix.arch }}), the modem built in (clang-retro MFC's Win32 layer)
+    name: macOS ${{ matrix.arch }} (MFC)
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -317,7 +317,7 @@ jobs:
   # of winport-macos, with their programs joined with lipo, in a disk
   # image (.dmg) that has a link to the Applications folder
   winport-macos-universal:
-    name: Windows app on macOS (arm64 and x86_64 in one app bundle, .dmg)
+    name: macOS arm64 and x86_64 (MFC, disk image)
     needs: winport-macos
     runs-on: macos-15
     steps:
@@ -395,13 +395,13 @@ jobs:
           name: dmodem-win32-macos-universal
           path: dmodem-macos-universal.dmg
 
-  # The app for Haiku (x86_64), cross-built on Linux with the runner's
-  # clang against a sysroot of Haiku's own packages (D-Modem's
+  # The app for Haiku (x86_64), cross-built on Linux with Clang 20
+  # against a sysroot of Haiku's own packages (D-Modem's
   # platforms/haiku/haiku_sysroot.py, which checks them against the
   # repositories' SHA-256). Nothing here runs the app: that needs a
   # Haiku guest. Refer to docs/haiku.md.
   winport-haiku:
-    name: Windows app on Haiku, the modem built in (clang-retro MFC's Win32 layer)
+    name: Haiku (MFC)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -417,11 +417,14 @@ jobs:
           repository: clang-retro/mfc
           path: mfc
           submodules: recursive
+      # Clang 19 or later: the <format> of Haiku's libstdc++ 15 does not
+      # compile with the Clang 18 of Ubuntu 24.04. D-Modem's haiku.cmake
+      # finds clang-20 before the unversioned clang.
       - name: Packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build clang lld llvm libzstd1 python3
+        uses: D-Modem/.github/actions/apt@main
+        with:
+          packages: >-
+            cmake ninja-build clang-20 lld-20 llvm-20 libzstd1 python3
       - name: Haiku packages cache
         uses: actions/cache@v6
         with:
@@ -437,7 +440,7 @@ jobs:
             -DDMODEM_GUI_WINPORT=ON -DCLANG_RETRO_MFC="$PWD/mfc"
           cmake --build build --target dmodem-win32
       - name: The built-in modem is in the app
-        run: llvm-nm build/winport/dmodem | grep -q dmodem_embed_start
+        run: llvm-nm-20 build/winport/dmodem | grep -q dmodem_embed_start
       - name: Package
         run: tar -C build/winport -czf dmodem-haiku-x86_64.tar.gz dmodem
       - uses: actions/upload-artifact@v7
@@ -456,7 +459,7 @@ jobs:
   # headers, with no file from Apple), and ld64 and ar for PowerPC
   # (dos-sdk's scripts/build-cctools-ppc.sh, kept in the cache).
   winport-macosx-legacy:
-    name: Windows app on Mac OS X 10.4 and later (PowerPC and i386), the modem built in
+    name: Mac OS X 10.4 and later, PowerPC and i386 (MFC)
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
@@ -581,7 +584,7 @@ jobs:
   # HFS+ with zlib (UDZO), which Mac OS X 10.4 reads, and the background
   # is the 1x PNG only.
   winport-macosx-legacy-dmg:
-    name: Windows app on Mac OS X 10.4 and later (disk image)
+    name: Mac OS X 10.4 and later (MFC, disk image)
     needs: winport-macosx-legacy
     runs-on: macos-15
     steps:
@@ -618,7 +621,7 @@ jobs:
   # the clang-retro nightly: its clang and its classic Mac OS sysroot
   # (picolibc, LLVM's libc++ and libunwind, all built for PowerPC).
   winport-macos9:
-    name: Windows app on Mac OS 9 (PowerPC), the modem built in
+    name: Mac OS 9, PowerPC (MFC)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

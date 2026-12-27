@@ -30,11 +30,12 @@ settings in `~/.config/D-Modem`. When the app starts and
 
 ## Build
 
-You build the app on Linux. The build uses the system's clang and a
-sysroot that has Haiku's own packages.
+You build the app on Linux. The build uses Clang 19 or later and a
+sysroot that has Haiku's own packages. Clang 18 cannot compile the
+`<format>` header of the GCC 15 C++ library of Haiku.
 
 1. Install the tools. On Ubuntu 24.04, type
-   `sudo apt install cmake ninja-build clang lld llvm libzstd1 python3`.
+   `sudo apt install cmake ninja-build clang-20 lld-20 llvm-20 libzstd1 python3`.
 2. Get [clang-retro MFC](https://github.com/clang-retro/mfc) and the
    D-Modem submodule (`git submodule update --init`).
 3. Make the sysroot. The script downloads Haiku's packages and examines
