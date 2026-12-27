@@ -95,81 +95,21 @@ The app for Mac OS X 10.4 (Tiger) and later builds on Linux. It uses the
 Mac OS X 10.0-10.5 port of clang-retro MFC and the toolchain file
 `cmake/macosx-legacy.cmake`. You need these items:
 
-- clang of [clang-retro/llvm](https://github.com/clang-retro/llvm) (its
-  `llvm-prebuilt` release). The clang of the clang-retro toolchain package can be too
-  old: it must have emulated TLS for Mac OS X 10.4.
-- The `macosx10.4` sysroot of the clang-retro toolchain releases: in a checkout of
-  [clang-retro/toolchain](https://github.com/clang-retro/toolchain), run
-  `sh packaging/get-toolchain.sh -s macosx10.4 DIR`. It has libc++, the
-  builtins and `MacOSX10.4.sdk`, the 10.4 SDK of
-  [clang-retro/macosx-sdk](https://github.com/clang-retro/macosx-sdk).
-  No file from Apple is in it.
-- Optional: a newer 10.4 SDK from a macosx-sdk checkout. Run
-  `OUT=DIR sh build-sysroot.sh 10.4` in macosx-sdk, then set
-  `MACOSX_LEGACY_SDK=DIR/macosx10.4`. CI does this, so that it uses the
-  latest headers of macosx-sdk.
-- Apple's `ld64` and `ar` for PowerPC: `PREFIX=DIR sh scripts/build-cctools-ppc.sh`
-  in dos-sdk. This `ld64` also links for i386.
+- The clang-retro toolchain and its classic Mac OS sysroot
+  (`macos-classic`). The sysroot has the C library and LLVM's C++
+  library (libc++) for PowerPC. Get both with `packaging/get-toolchain.sh`
+  of [clang-retro/toolchain](https://github.com/clang-retro/toolchain):
 
-Build the app one time for each processor (`powerpc` and `i386`):
+      sh get-toolchain.sh ~/retro
+      sh get-toolchain.sh -s macos-classic ~/retro
 
-    export MACOSX_LEGACY_LLVM=/path/to/llvm MACOSX_LEGACY_SYSROOT=/path/to/macosx10.4 \
-        MACOSX_LEGACY_CCTOOLS=/path/to/cctools-ppc
-    cmake -S . -B build/powerpc -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/macosx-legacy.cmake \
-        -DMACOSX_LEGACY_ARCH=powerpc -DCLANG_RETRO_MFC=/path/to/mfc -DDMODEM_GUI_WINPORT=ON
-    cmake --build build/powerpc --target dmodem-win32
-
-Each build makes an application bundle, `build/<processor>/winport/D-Modem.app`,
-with `dmodemd` in it. Its icon is `winport/data/dmodem-legacy.icns`:
-Mac OS X 10.4 reads no PNG icons. Then join the programs of the two
-bundles into one fat bundle:
-
-    cp -R build/powerpc/winport/D-Modem.app .
-    for n in D-Modem dmodemd; do
-        $MACOSX_LEGACY_CCTOOLS/bin/powerpc-apple-darwin8-lipo -create \
-            build/powerpc/winport/D-Modem.app/Contents/MacOS/$n \
-            build/i386/winport/D-Modem.app/Contents/MacOS/$n -output D-Modem.app/Contents/MacOS/$n
-    done
-
-Mac OS X 10.4 needs no signature. The nightly has this bundle in a disk
-image (`dmodem-macosx10.4.dmg`) and in a zip file (`dmodem-macosx10.4.zip`).
-A Mac makes the disk image (`hdiutil`), with the same settings as for
-macOS and the background `winport/data/dmg-background-legacy.png`.
-
-Mac OS X 10.0 on PowerPC is not complete yet. To try it, set
-`MACOSX_LEGACY_VERSION=10.0`, `MACOSX_LEGACY_SYSROOT` to the `macosx10.0`
-sysroot of the clang-retro toolchain releases (libc++ for 10.0), and `MACOSX_LEGACY_SDK` to a 10.0
-sysroot of clang-retro/macosx-sdk with libc99 in it
-(`scripts/build-c99-macosx.sh` of dos-sdk). Copy
-`lib/darwin/libclang_rt.ppc_osx.a` of that sysroot into
-`lib/darwin` of the resource directory of clang
-(`clang -print-resource-dir`). The link stops because the C library of
-10.0 does not have some functions.
-
-`cmake/macosx-legacy/` has the fixes for headers of the 10.4 SDK
-(`time.h`, `signal.h` and `net/if.h`). The built-in modem needs D-Modem
-with the changes for 10.4 to 10.6 (`docs/macos-details.md` in D-Modem).
-
-## Mac OS 9 (PowerPC)
-
-The app for the classic Mac OS on PowerPC builds on Linux. It uses the
-Toolbox backend of clang-retro MFC and the toolchain file
-`cmake/macos9.cmake`. You need these items:
-
-- clang of [clang-retro/llvm](https://github.com/clang-retro/llvm) (its
-  `llvm-prebuilt` release).
-- A [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk)
-  checkout with its PowerPC libraries in `lib/`. Build them with
-  `runtime/build.sh`, `runtime/build-libc.sh` (it needs a
-  [clang-retro/picolibc](https://github.com/clang-retro/picolibc)
-  checkout) and `runtime/build-libstdcxx.sh` (it needs the GCC 15.2.0
-  release and the libunwind of clang-retro/llvm). mac-sdk's
-  `docs/cxx.md` tells more.
+  A [clang-retro/mac-sdk](https://github.com/clang-retro/mac-sdk)
+  checkout with libc++ in `lib/` also works. mac-sdk's `docs/cxx.md`
+  tells how to build it.
 
 Build the app:
 
-    export MACOS9_LLVM=/path/to/llvm MACOS9_SDK=/path/to/mac-sdk
+    export MACOS9_LLVM=~/retro MACOS9_SDK=~/retro/macos-classic
     cmake -S . -B build/os9 -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE=$PWD/cmake/macos9.cmake \
         -DCLANG_RETRO_MFC=/path/to/mfc -DDMODEM_GUI_WINPORT=ON \
@@ -177,7 +117,7 @@ Build the app:
     cmake --build build/os9 --target dmodem-win32
 
 The result is `build/os9/winport/dmodem-win32.bin`, an application in
-MacBinary format. `mac-sdk/tools/macapp.py` links it. The memory
+MacBinary format. `tools/macapp.py` of the sysroot links it. The memory
 partition of the app is 16 MB (`MACOS9_APP_SIZE`, in KB).
 
 These items are different on Mac OS 9:
