@@ -149,7 +149,7 @@ static const struct vt_profile vt320 = DEC("vt320", "DEC VT320", "vt320",
 	"DEC-VT320", 3, F_PRINTER, "\x1b[?63;1;2;6;7;8;9c", "\x1b[>24;10;0c",
 	0);
 static const struct vt_profile vt340 = DEC("vt340", "DEC VT340", "vt340",
-	"DEC-VT340", 3, F_PRINTER | F_SIXEL | F_REGIS | F_TEK,
+	"DEC-VT340", 3, F_PRINTER | F_SIXEL | F_REGIS | F_TEK | F_EDIT,
 	"\x1b[?63;1;2;3;4;6;7;8;9c", "\x1b[>19;10;0c", 0);
 static const struct vt_profile vt420 = DEC("vt420", "DEC VT420", "vt420",
 	"DEC-VT420", 4, F_PRINTER, "\x1b[?64;1;2;6;7;8;9;15;18;21;28c",

@@ -616,6 +616,25 @@ DMC_API int dmc_vt_glyph(const dmc_vt *t, uint32_t cp, int *w, int *h);
 DMC_API uint32_t dmc_vt_glyph_row(const dmc_vt *t, uint32_t cp, int row);
 /* what the status line below the screen shows ("" for none: no line) */
 DMC_API const char *dmc_vt_status_line(dmc_vt *t);
+/* local editing (a VT340's): the user allows edit mode, which is off at
+   the start, as on the terminal. In edit mode the keys change the screen
+   and the Transmit key sends it. Any text shown can then also make the
+   terminal send text of its choice, so it is for hosts that need it.
+   The profile has it (1) or not (0) */
+DMC_API int dmc_vt_set_local_editing(dmc_vt *t, int on);
+DMC_API int dmc_vt_editing(const dmc_vt *t);
+enum {
+	DMC_EDIT_SWITCH,        /* edit mode on and off */
+	DMC_EDIT_TRANSMIT, DMC_EDIT_RETURN, DMC_EDIT_TAB, DMC_EDIT_BACKTAB,
+	DMC_EDIT_UP, DMC_EDIT_DOWN, DMC_EDIT_LEFT, DMC_EDIT_RIGHT,
+	DMC_EDIT_HOME, DMC_EDIT_BACKSPACE, DMC_EDIT_INSERT_MODE,
+	DMC_EDIT_INSERT_LINE, DMC_EDIT_DELETE_LINE, DMC_EDIT_DELETE_CHAR,
+	DMC_EDIT_CLEAR_FIELD, DMC_EDIT_CLEAR_PAGE
+};
+/* a key (DMC_EDIT_*) or a character typed: 1 if edit mode used it, 0 to
+   send it to the remote as usual. What a block sends is in dmc_vt_reply */
+DMC_API int dmc_vt_edit_key(dmc_vt *t, int key);
+DMC_API int dmc_vt_edit_char(dmc_vt *t, uint32_t cp);
 /* the window's title as the remote set it, and whether it changed */
 DMC_API const char *dmc_vt_title(dmc_vt *t);
 DMC_API int dmc_vt_title_changed(const dmc_vt *t);

@@ -12,6 +12,7 @@ set(DMODEMCTL_SOURCES
   src/vt_charsets.c
   src/vt_data.c
   src/vt_dec.c
+  src/vt_edit.c
   src/vt_fonts.c
   src/vt_gfx.c
   src/vt_keys.c

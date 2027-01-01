@@ -612,7 +612,6 @@ static void test_vt_coding_system(void)
 	dmc_vt_free(t);
 }
 
-/* DECRQPSR's reports, given back with DECRSPS */
 static void test_vt_format_in_margins(void)
 {
 	/* Backspace and tab stop at the margins of columns 5 to 12. */
@@ -639,6 +638,222 @@ static void test_vt_format_in_margins(void)
 	dmc_vt_free(t);
 }
 
+/* the terminal's answer as text, with the separators of a block shown */
+static const char *vt_block(dmc_vt *t)
+{
+	static char shown[1024];
+	char raw[512];
+	int n = dmc_vt_reply(t, raw, sizeof(raw)), i;
+	shown[0] = 0;
+	for (i = 0; i < n; i++) {
+		size_t at = strlen(shown);
+		const char *name = raw[i] == 0x1e ? "<RS>" : raw[i] == 13 ? "<EOL>" :
+			raw[i] == 12 ? "<EOB>" : raw[i] == 0x1b ? "<ESC>" : NULL;
+		if (name)
+			snprintf(shown + at, sizeof(shown) - at, "%s", name);
+		else
+			snprintf(shown + at, sizeof(shown) - at, "%c", raw[i]);
+	}
+	return shown;
+}
+
+/* the form of the manual's figure 9-1 (lines 10 to 15 are 1 to 6 here):
+   columns 1 to 9 are protected, 10 to 39 of the last three are selected */
+static dmc_vt *vt_form(void)
+{
+	static const char *const names[] = { "Name:", "Company:", "", "Part No:",
+		"Name:", "Color:" };
+	static const char *const values[] = { "John Doe", "General Technology Corp.",
+		"", "VR201", "Video Monitor", "Amber" };
+	char s[160];
+	int i;
+	dmc_vt *t = dmc_vt_new(39, 6, 0);
+	dmc_vt_set_profile(t, "vt340");
+	CHECK(dmc_vt_set_local_editing(t, 1) == 1);
+	for (i = 0; i < 6; i++) {
+		if (i != 2) {
+			snprintf(s, sizeof(s), "\x1b[%d;1H\x1b[1\"q%-9s\x1b[0\"q%s",
+				 i + 1, names[i], values[i]);
+			vfeed(t, s);
+		}
+		if (i >= 3) {
+			snprintf(s, sizeof(s), "\x1b[%d;10H\x1b" "F\x1b[%d;39H\x1bG",
+				 i + 1, i + 1);
+			vfeed(t, s);
+		}
+	}
+	vfeed(t, "\x1b[4;6r\x1b[5;23H\x1b[?10h\x1b[1|");
+	return t;
+}
+
+static void test_vt_block_transmission(void)
+{
+	/* the manual's six examples */
+	static const struct { const char *modes, *block; } examples[] = {
+		{ "\x1b[?11l\x1b[16h\x1b[?53h\x1b[1;17h\x1b[?13l",
+		  "Part No: VR201                         <EOL>"
+		  "Name:    Video Monitor                 <EOL>"
+		  "Color:   Amber                         <EOL><EOB>" },
+		{ "\x1b[?11l\x1b[16h\x1b[?53h\x1b[1l\x1b[17l\x1b[?13l",
+		  "VR201                         <EOL>"
+		  "Video Monitor                 <EOL>"
+		  "Amber                         <EOL><EOB>" },
+		{ "\x1b[?11l\x1b[16l\x1b[?53h\x1b[1;17h\x1b[?13h",
+		  "Part No:<RS>VR201<EOL>Name:<RS>Video Monitor<EOL><EOB>" },
+		{ "\x1b[?11l\x1b[16h\x1b[?53l\x1b[1h\x1b[15;17l\x1b[?13h",
+		  "Video Monitor<EOL><EOB>" },
+		{ "\x1b" "7\x1b[r\x1b" "8\x1b[?11l\x1b[16h\x1b[?53l\x1b[1;17h\x1b[?13h",
+		  "Name:<RS>John Doe<EOL>Company:<RS>General Technology Corp.<EOL>"
+		  "<EOL>Part No:<RS>VR201<EOL>Name:<RS>Video Monitor<EOL>"
+		  "Color:<RS>Amber<EOL><EOB>" },
+		{ "\x1b[?11h\x1b[1;17h\x1b[?13l",
+		  "Name:    Video Monitor                 <EOL><EOB>" },
+	};
+	size_t i;
+	dmc_vt *t;
+	for (i = 0; i < sizeof(examples) / sizeof(examples[0]); i++) {
+		t = vt_form();
+		vfeed(t, examples[i].modes);
+		CHECK(dmc_vt_edit_key(t, DMC_EDIT_TRANSMIT) == 1);
+		CHECK_STR(vt_block(t), examples[i].block);
+		dmc_vt_free(t);
+	}
+	/* DECTEM reset: the terminal asks, and the host answers with DECXMIT. */
+	t = vt_form();
+	vfeed(t, "\x1b[?14l\x1b[?11h\x1b[?13h");
+	dmc_vt_edit_key(t, DMC_EDIT_TRANSMIT);
+	CHECK_STR(vt_block(t), "<ESC>S");
+	vfeed(t, "\x1b" "5");
+	CHECK_STR(vt_block(t), "Name:<RS>Video Monitor<EOL><EOB>");
+	/* The host selects the characters at the end of a line and a block. */
+	vfeed(t, "\x1b[?36;13's\x1b[?36;36|\x1b" "5");
+	CHECK_STR(vt_block(t), "Name:<RS>Video Monitor$<EOL>$$");
+	/* A VT131 sends from the place where the last block ended. */
+	vfeed(t, "\x1b[?11l\x1b[16l\x1b[?53h\x1b[0|\x1b[?13's");
+	vfeed(t, "\x1b" "5");
+	CHECK_STR(vt_block(t), "Part No:<RS>VR201<EOL>Name:<RS>Video Monitor<EOL>");
+	vfeed(t, "\x1b[6;13H\x1b" "5");
+	CHECK_STR(vt_block(t), "<EOL>Color:<RS>Amb<EOL>");
+	dmc_vt_free(t);
+	/* Characters of other sets: as UTF-8, or from G2 on an 8-bit line. */
+	t = vt_form();
+	vfeed(t, "\x1b[6l\x1b[?11h\x1b[?13h\x1b[5;1H\x1b[2K\x1b[5;10Ha\xc3\xa9\xe2\x94\x80\xe2\x82\xac"
+	      "\x1b" "5");
+	CHECK_STR(vt_block(t), "Name:<RS>a\xc3\xa9\xe2\x94\x80\xe2\x82\xac<EOL><EOB>");
+	dmc_vt_set_charset(t, DMC_CHARSET_LATIN1);
+	vfeed(t, "\x1b" "5");
+	CHECK_STR(vt_block(t), "Name:<RS>a\xe9<ESC>*>\xa3\x1a<EOL><ESC>.A<EOB>");
+	dmc_vt_free(t);
+}
+
+/* what the host sent to the printer */
+static const char *vt_printed(dmc_vt *t)
+{
+	static char text[256];
+	text[dmc_vt_printed(t, text, sizeof(text) - 1)] = 0;
+	return text;
+}
+
+/* the printer functions of a VT300 */
+static void test_vt_printing(void)
+{
+	dmc_vt *t = dmc_vt_new(4, 3, 0);
+	dmc_vt_set_profile(t, "vt340");
+	/* auto print: a line goes out when the cursor leaves it, also by wrap */
+	vfeed(t, "\x1b[?5iabcdef\r\n\x1b[?4igh\r");
+	CHECK_STR(vt_printed(t), "abcd\nef\n");
+	/* the page, or the region (DECPEX), with a form feed (DECPFF) */
+	vfeed(t, "\x1b[2;3r\x1b[i\x1b[?18h\x1b[?19l\x1b[i\x1b[?10i");
+	CHECK_STR(vt_printed(t), "abcd\nef\ngh\nef\ngh\n\fabcd\nef\ngh\n\f");
+	vfeed(t, "\x1b[?18$p\x1b[?19$p");
+	CHECK_STR(vt_block(t), "<ESC>[?18;1$y<ESC>[?19;2$y");
+	dmc_vt_free(t);
+	/* all pages */
+	t = dmc_vt_new(4, 2, 0);
+	dmc_vt_set_profile(t, "vt420");
+	vfeed(t, "one\x1b[2 P\x1b[Htwo\x1b[?11i");
+	CHECK_STR(vt_printed(t), "one\n\ntwo\n\n");
+	dmc_vt_free(t);
+}
+
+/* characters typed in edit mode */
+static void vt_type(dmc_vt *t, const char *s)
+{
+	for (; *s; s++)
+		CHECK(dmc_vt_edit_char(t, (uint32_t)(unsigned char)*s) == 1);
+}
+
+static void test_vt_local_editing(void)
+{
+	dmc_vt *t = vt_form();
+	/* Typed characters stay here and replace the field's text. */
+	vt_type(t, "s");
+	CHECK_STR(dmc_vt_text(t, 4), "Name:    Video Monitors");
+	vfeed(t, "\x1b[6l");
+	/* The tab keys go to the next and the last field of the region. */
+	dmc_vt_edit_key(t, DMC_EDIT_TAB);
+	CHECK(dmc_vt_cursor_row(t) == 5 && dmc_vt_cursor_col(t) == 9);
+	dmc_vt_edit_key(t, DMC_EDIT_TAB);
+	CHECK(dmc_vt_cursor_row(t) == 3 && dmc_vt_cursor_col(t) == 9);
+	dmc_vt_edit_key(t, DMC_EDIT_BACKTAB);
+	CHECK(dmc_vt_cursor_row(t) == 5 && dmc_vt_cursor_col(t) == 9);
+	dmc_vt_edit_key(t, DMC_EDIT_CLEAR_FIELD);
+	CHECK_STR(dmc_vt_text(t, 5), "Color:");
+	/* ERM reset: the host's erase functions keep the protected fields,
+	   and the user can't change them. */
+	vfeed(t, "\x1b[5;3H\x1b[2K");
+	CHECK_STR(dmc_vt_text(t, 4), "Name:");
+	vt_type(t, "TV");
+	dmc_vt_edit_key(t, DMC_EDIT_INSERT_MODE);
+	dmc_vt_edit_key(t, DMC_EDIT_HOME);
+	CHECK(dmc_vt_cursor_row(t) == 3 && dmc_vt_cursor_col(t) == 0);
+	dmc_vt_edit_key(t, DMC_EDIT_TAB);
+	vt_type(t, "1-");
+	CHECK_STR(dmc_vt_text(t, 3), "Part No: 1-VR201");
+	/* A line with a protected field does not move. */
+	dmc_vt_edit_key(t, DMC_EDIT_DELETE_LINE);
+	CHECK_STR(dmc_vt_text(t, 3), "Part No: 1-VR201");
+	dmc_vt_edit_key(t, DMC_EDIT_BACKSPACE);
+	dmc_vt_edit_key(t, DMC_EDIT_DELETE_CHAR);
+	CHECK_STR(dmc_vt_text(t, 3), "Part No: 1VR201");
+	/* The marks stay at their places: still 30 selected characters. */
+	vfeed(t, "\x1b[1;17l\x1b[?11h\x1b" "5");
+	CHECK_STR(vt_block(t), "1VR201                        <EOL><EOB>");
+	dmc_vt_edit_key(t, DMC_EDIT_CLEAR_PAGE);
+	CHECK_STR(dmc_vt_text(t, 3), "Part No:");
+	CHECK_STR(dmc_vt_text(t, 1), "Company: General Technology Corp.");
+	/* DECPRO protects by rendition, in edit mode only. */
+	vfeed(t, "\x1b[4l\x1b[6h\x1b[2;1H\x1b[1mBold\x1b[0m\x1b[1}\x1b[2;1H\x1b[2K");
+	CHECK_STR(dmc_vt_text(t, 1), "Bold");
+	/* DECRQM and the switch key, at once or through the host */
+	vfeed(t, "\x1b[?10$p\x1b[6$p");
+	CHECK_STR(vt_block(t), "<ESC>[?10;1$y<ESC>[6;1$y");
+	vfeed(t, "\x1b[?16l");
+	dmc_vt_edit_key(t, DMC_EDIT_SWITCH);
+	CHECK_STR(vt_block(t), "<ESC>[?10l");
+	CHECK(dmc_vt_editing(t));
+	vfeed(t, "\x1b[!p");
+	CHECK(!dmc_vt_editing(t) && !dmc_vt_edit_char(t, 'a') &&
+	      !dmc_vt_edit_key(t, DMC_EDIT_TRANSMIT));
+	dmc_vt_edit_key(t, DMC_EDIT_SWITCH);
+	CHECK(dmc_vt_editing(t));
+	vfeed(t, "\x1b[c");
+	CHECK_STR(vt_block(t), "<ESC>[?63;1;2;3;4;6;7;8;9;13c");
+	/* Without the user's permission the host can't start it. */
+	dmc_vt_set_local_editing(t, 0);
+	vfeed(t, "\x1b[?10h\x1b" "5\x1b[?10$p");
+	CHECK_STR(vt_block(t), "<ESC>[?10;0$y");
+	CHECK(!dmc_vt_editing(t));
+	/* Another terminal doesn't have it. */
+	dmc_vt_set_local_editing(t, 1);
+	dmc_vt_set_profile(t, "vt220");
+	CHECK(!dmc_vt_set_local_editing(t, 1));
+	dmc_vt_set_profile(t, "vt340");
+	CHECK(!dmc_vt_edit_key(t, DMC_EDIT_SWITCH));
+	dmc_vt_free(t);
+}
+
+/* DECRQPSR's reports, given back with DECRSPS */
 static void test_vt_presentation_state(void)
 {
 	static const char *const reports[] = {
@@ -1497,6 +1712,9 @@ int main(int argc, char **argv)
 	test_vt_right_margin();
 	test_vt_coding_system();
 	test_vt_format_in_margins();
+	test_vt_block_transmission();
+	test_vt_local_editing();
+	test_vt_printing();
 	test_vt_presentation_state();
 	test_vt_noise();
 	test_vt_ascii();

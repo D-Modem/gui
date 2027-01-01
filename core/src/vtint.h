@@ -6,7 +6,7 @@
  *           files: the screen (vt.c), the interpreters of each family of
  *           terminals (vt_dec.c, vt_vt52.c, vt_machine.c, vt_gfx.c,
  *           vt_regis.c, vt_rip.c), the character sets and keys
- *           (vt_charsets.c, vt_keys.c), the profiles (vt_profiles.c) and
+ *           (vt_charsets.c, vt_keys.c), local editing (vt_edit.c), the profiles (vt_profiles.c) and
  *           the machines' fonts (vt_data.c).
  *
  * A C port of the D-Modem app's shared Kotlin emulator
@@ -42,7 +42,8 @@ enum {
 	A_DUNDER = 256,         /* SGR 21, 4:2 */
 	A_CURLY = 512,          /* SGR 4:3 (and 4:4, 4:5) */
 	A_OVERLINE = 1024,
-	A_PROTECTED = 2048      /* DECSCA's (not a rendition) */
+	A_PROTECTED = 2048,     /* DECSCA's (not a rendition) */
+	A_SELECTED = 4096       /* SSA's and ESA's (not one either) */
 };
 #define A_ANY_UNDER (A_UNDERLINE | A_DUNDER | A_CURLY)
 
@@ -240,6 +241,29 @@ struct vt_status {
 	int x;
 };
 
+/* local editing (vt_edit.c): what the user allows, the modes of edit mode
+   and the places it remembers (counted from 1 on the page, 0 none) */
+#define VT_EDIT_ENDS 6
+struct vt_edit {
+	int available;          /* the user allows it */
+	int on;                 /* DECEDM */
+	int key_immediate;      /* DECEKEM */
+	int by_line;            /* DECLTM */
+	int whole_region;       /* TTM */
+	int vt131;              /* DEC131TM */
+	int send_guarded;       /* GATM */
+	int send_all;           /* SATM */
+	int send_many;          /* MATM */
+	int compress;           /* DECSCFDM */
+	int send_immediate;     /* DECTEM */
+	int erase_all;          /* ERM (also without edit mode) */
+	int protect_attrs, protect_plain;       /* DECPRO */
+	uint8_t eob[VT_EDIT_ENDS], eol[VT_EDIT_ENDS];
+	int neob, neol;
+	int selected, guarded;  /* where SSA and SPA were */
+	int sent_to;            /* a VT131's partial page marker */
+};
+
 enum { MOUSE_NONE, MOUSE_X10, MOUSE_NORMAL, MOUSE_BUTTON, MOUSE_ANY };
 
 #define VT_PAGES 6
@@ -283,6 +307,7 @@ struct dmc_vt {
 	int eight_bit_replies;
 	int status_type;
 	struct vt_status status;
+	struct vt_edit edit;
 	const struct vt_font *soft_glyphs;
 	/* the font the host chose (CSI SP D), NULL: the profile's */
 	const struct vt_font *host_font;
@@ -416,6 +441,8 @@ void interp_free(struct vt_interp *in);
 struct vt_printer {
 	dmc_vt *t;
 	int controller, autop;
+	int region;             /* print page is the region only (DECPEX) */
+	int form_feed;          /* a form feed after each page (DECPFF) */
 	dmc_buf buf;
 	const char *ends[2];
 };
@@ -425,6 +452,8 @@ void printer_start(struct vt_printer *p);
 void printer_feed(struct vt_printer *p, int32_t cp);
 void printer_line(struct vt_printer *p, int y);
 void printer_screen(struct vt_printer *p);
+void printer_pages(struct vt_printer *p);
+int *printer_mode(struct vt_printer *p, int m);
 void printer_reset(struct vt_printer *p);
 void printer_free(struct vt_printer *p);
 
@@ -453,7 +482,7 @@ enum {
 /* what a DEC-style terminal has beyond its level's text */
 enum {
 	F_COLOR = 1, F_SIXEL = 2, F_PRINTER = 4, F_XTERM = 8, F_TEK = 16,
-	F_REGIS = 32
+	F_REGIS = 32, F_EDIT = 64
 };
 
 /* a Commodore's attribute codes */
@@ -505,6 +534,24 @@ struct vt_interp *profile_interp(dmc_vt *t, const struct vt_profile *p);
  */
 void keys_key(const dmc_vt *t, int key, int mods, dmc_buf *out);
 void keys_char(uint32_t cp, int mods, dmc_buf *out);
+
+/*
+ * Local editing (vt_edit.c)
+ */
+void edit_reset(dmc_vt *t);
+int edit_mode(dmc_vt *t, int m, int private_, int on);
+int edit_mode_state(dmc_vt *t, int m, int private_);
+int edit_csi(dmc_vt *t, int marker, int inter, int final, const int *ps, int n);
+void edit_start_area(dmc_vt *t, int attr);
+void edit_end_area(dmc_vt *t, int attr);
+int edit_keeps(const dmc_vt *t, int attrs);
+int edit_line_end(const dmc_vt *t);
+int edit_last_line(const dmc_vt *t);
+uint8_t *edit_keep_marks(const dmc_vt *t, int from, int to);
+void edit_put_marks(dmc_vt *t, int from, int to, uint8_t *keep);
+void edit_transmit(dmc_vt *t);
+/* a DEC terminal's operating level and preferred supplemental set (vt_dec.c) */
+void dec_sets_in_use(const dmc_vt *t, int *level, int *preferred);
 
 /*
  * Graphics (vt_gfx.c)
