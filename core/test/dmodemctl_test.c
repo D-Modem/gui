@@ -657,6 +657,23 @@ static const char *vt_block(dmc_vt *t)
 	return shown;
 }
 
+/* the cursor reports in origin mode count from the margins, as CUP does */
+static void test_vt_reports_in_margins(void)
+{
+	static const char state[] = "2;4;1;@;@;A;0;2;L;BBAA";
+	char want[64], in[64];
+	dmc_vt *t = dmc_vt_new(20, 2, 0);
+	dmc_vt_set_profile(t, "vt420");
+	vfeed(t, "\x1b[?69h\x1b[5;12s\x1b[?6h\x1b[2;4H\x1b[6n\x1b[?6n\x1b[1$w");
+	snprintf(want, sizeof(want), "<ESC>[2;4R<ESC>[?2;4;1R<ESC>P1$u%s<ESC>\\", state);
+	CHECK_STR(vt_block(t), want);
+	/* DECRSPS puts the cursor back in the same column */
+	snprintf(in, sizeof(in), "\x1b[H\x1bP1$t%s\x1b\\", state);
+	vfeed(t, in);
+	CHECK(dmc_vt_cursor_row(t) == 1 && dmc_vt_cursor_col(t) == 7);
+	dmc_vt_free(t);
+}
+
 /* the form of the manual's figure 9-1 (lines 10 to 15 are 1 to 6 here):
    columns 1 to 9 are protected, 10 to 39 of the last three are selected */
 static dmc_vt *vt_form(void)
@@ -1712,6 +1729,7 @@ int main(int argc, char **argv)
 	test_vt_right_margin();
 	test_vt_coding_system();
 	test_vt_format_in_margins();
+	test_vt_reports_in_margins();
 	test_vt_block_transmission();
 	test_vt_local_editing();
 	test_vt_printing();

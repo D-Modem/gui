@@ -1688,9 +1688,12 @@ static int cursor_row(const dmc_vt *t)
 	return t->origin_mode ? t->cy - t->top : t->cy;
 }
 
+/* the cursor's column as the host counts it: in origin mode from the left
+   margin, as CUP does
+   t: the terminal */
 static int cursor_col(const dmc_vt *t)
 {
-	return mini(t->cx, t->cols - 1);
+	return mini(t->cx, t->cols - 1) - (t->origin_mode ? t->left : 0);
 }
 
 static void dec_status(struct dec *d, int n)
