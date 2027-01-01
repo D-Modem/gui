@@ -1344,6 +1344,8 @@ void vt_full_reset(dmc_vt *t)
 	reset_tabs(t);
 	if (t->interp->ops->reset)
 		t->interp->ops->reset(t->interp);
+	if (t->profile->charset < 0)
+		t->charset = t->user_charset;
 	t->u_need = 0;
 	t->changed = 1;
 }

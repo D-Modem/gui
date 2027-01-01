@@ -570,8 +570,6 @@ static int has_image(const dmc_vt *t)
 	return 0;
 }
 
-/* every profile given every octet and noise, every cell read: nothing
-   breaks (run under ASan and UBSan in CI) */
 /* BS and HT at the last column of a full line, compared with xterm */
 static void test_vt_right_margin(void)
 {
@@ -601,6 +599,49 @@ static void test_vt_right_margin(void)
 	}
 }
 
+/* ISO 2022's choice of the 8-bit sets or UTF-8 */
+static void test_vt_coding_system(void)
+{
+	dmc_vt *t = dmc_vt_new(20, 3, 0);
+	dmc_vt_set_profile(t, "vt220");
+	dmc_vt_feed(t, "\xc3\xa9\x1b%@\xe9\x1b%G\xc3\xa9", 11);
+	CHECK_STR(dmc_vt_text(t, 0), "\xc3\xa9\xc3\xa9\xc3\xa9");
+	/* a full reset goes back to the user's */
+	dmc_vt_feed(t, "\x1b%@\x1b" "c\xc3\xa9", 7);
+	CHECK_STR(dmc_vt_text(t, 0), "\xc3\xa9");
+	dmc_vt_free(t);
+}
+
+/* DECRQPSR's reports, given back with DECRSPS */
+static void test_vt_presentation_state(void)
+{
+	static const char *const reports[] = {
+		"2;5;1;K;A;@;0;2;N;BAAA", "3;20;1;@;@;H;1;2;N;0AAA",
+		"1;1;1;D;@;D;0;2;B;BAB%5"
+	};
+	char in[80], out[80], want[80];
+	size_t i;
+	int n;
+	dmc_vt *t = dmc_vt_new(20, 4, 0);
+	dmc_vt_set_profile(t, "vt340");
+	for (i = 0; i < sizeof(reports) / sizeof(reports[0]); i++) {
+		snprintf(in, sizeof(in), "\x1bP1$t%s\x1b\\\x1b[1$w", reports[i]);
+		snprintf(want, sizeof(want), "\x1bP1$u%s\x1b\\", reports[i]);
+		dmc_vt_feed(t, in, (int)strlen(in));
+		n = dmc_vt_reply(t, out, sizeof(out) - 1);
+		out[n] = 0;
+		CHECK_STR(out, want);
+	}
+	strcpy(in, "\x1bP2$t4/7/99\x1b\\\x1b[2$w");
+	dmc_vt_feed(t, in, (int)strlen(in));
+	n = dmc_vt_reply(t, out, sizeof(out) - 1);
+	out[n] = 0;
+	CHECK_STR(out, "\x1bP2$u4/7\x1b\\");
+	dmc_vt_free(t);
+}
+
+/* every profile given every octet and noise, every cell read: nothing
+   breaks (run under ASan and UBSan in CI) */
 static void test_vt_noise(void)
 {
 	int i, k, y, x, n;
@@ -1428,6 +1469,8 @@ int main(int argc, char **argv)
 	test_vt();
 	test_vt_profiles();
 	test_vt_right_margin();
+	test_vt_coding_system();
+	test_vt_presentation_state();
 	test_vt_noise();
 	test_vt_ascii();
 	test_daemon();

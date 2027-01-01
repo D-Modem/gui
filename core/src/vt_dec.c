@@ -994,6 +994,12 @@ static void esc_inter(struct dec *d, int32_t cp)
 		case '6': vt_set_line_size(t, LS_DOUBLE_WIDTH); break;
 		case '8': vt_alignment_test(t); break;
 		}
+	} else if (i == '%' && t->profile->charset < 0) {
+		/* ISO 2022: the 8-bit sets of G0 to G3, or UTF-8 */
+		if (cp == '@')
+			t->charset = CS_LATIN1;
+		else if (cp == 'G')
+			t->charset = CS_UTF8;
 	}
 }
 
@@ -2041,6 +2047,56 @@ static void dispatch_csi(struct dec *d, int final)
 	}
 }
 
+/* DECRSPS: the cursor's state from a DECCIR report.
+   q: the report's text, after its introducer */
+static void restore_cursor_state(struct dec *d, const char *q)
+{
+	dmc_vt *t = T(d);
+	int row, col, page, gl, gr, n = 0, slot, a;
+	char rend, attr, flags, sizes, des[4];
+	if (sscanf(q, "%d;%d;%d;%c;%c;%c;%d;%d;%c;%n", &row, &col, &page, &rend,
+		   &attr, &flags, &gl, &gr, &sizes, &n) != 9 || !n ||
+	    gl < 0 || gl > 3 || gr < 0 || gr > 3)
+		return;
+	t->origin_mode = flags & 1;
+	vt_cursor_position(t, col - 1, row - 1);
+	/* the wrap is pending only in the last column */
+	t->pending_wrap = (flags & 8) && t->cx == vt_line_width(t, t->cy) - 1;
+	a = st_attrs(t->style) &
+		~(A_BOLD | A_ANY_UNDER | A_BLINK | A_INVERSE | A_PROTECTED);
+	a |= (rend & 1 ? A_BOLD : 0) | (rend & 2 ? A_UNDERLINE : 0) |
+		(rend & 4 ? A_BLINK : 0) | (rend & 8 ? A_INVERSE : 0) |
+		(attr & 1 ? A_PROTECTED : 0);
+	t->style = st_with_attrs(t->style, a);
+	for (q += n, slot = 0; slot < 4 && *q; slot++) {
+		int k = 0;
+		while (*q >= 0x20 && *q <= 0x2f && k < 2)
+			des[k++] = *q++;
+		if (!*q)
+			break;
+		des[k++] = *q++;
+		des[k] = 0;
+		designate(d, slot, des, sizes >> slot & 1);
+	}
+	d->gl = gl;
+	d->gr = gr;
+	d->single = flags & 2 ? 2 : flags & 4 ? 3 : -1;
+}
+
+/* DECRSPS: the tab stops from a DECTABSR report */
+static void restore_tabs(struct dec *d, const char *q)
+{
+	dmc_vt *t = T(d);
+	vt_clear_tabs(t);
+	while (*q) {
+		int column = atoi(q);
+		if (column >= 1 && column <= t->cols)
+			t->tabs[column - 1] = 1;
+		q += strcspn(q, "/");
+		q += *q == '/';
+	}
+}
+
 /* ------------------------------------------------------------------ */
 /* DCS */
 
@@ -2071,6 +2127,7 @@ static void dcs_start(struct dec *d, int final)
 			d->regis = regis_new(t, d->registers);
 		regis_begin(d->regis, p(d, 0, 0));
 	} else if ((final == 'q' && i == '$' && (d->level >= 3 || XTERM(d))) ||
+		   (final == 't' && i == '$' && (d->level >= 3 || XTERM(d))) ||
 		   (final == 'q' && i == '+' && XTERM(d)) ||
 		   (final == '|' && !i && d->level >= 2) ||
 		   (final == '{' && !i && d->level >= 2) ||
@@ -2242,6 +2299,10 @@ static void dcs_end(struct dec *d)
 		d->dcs_on = 0;
 		if (!strcmp(k, "$q"))
 			status_string(d, q);
+		else if (!strcmp(k, "$t") && d->dcs_p0 == 1)
+			restore_cursor_state(d, q);
+		else if (!strcmp(k, "$t") && d->dcs_p0 == 2)
+			restore_tabs(d, q);
 		else if (!strcmp(k, "|"))
 			udk_load(d, d->dcs_p0, d->dcs_p1, q);
 		else if (!strcmp(k, "{"))
