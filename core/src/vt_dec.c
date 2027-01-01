@@ -1976,9 +1976,13 @@ static void dispatch_csi(struct dec *d, int final)
 	case 'D': vt_move_cursor(t, t->cx - p(d, 0, 1), t->cy, 0); break;
 	case 'E': vt_move_cursor(t, 0, t->cy + p(d, 0, 1), 1); break;
 	case 'F': vt_move_cursor(t, 0, t->cy - p(d, 0, 1), 1); break;
-	case 'G': case '`': vt_move_cursor(t, p(d, 0, 1) - 1, t->cy, 0); break;
+	case 'G': case '`':
+		vt_cursor_position(t, p(d, 0, 1) - 1, t->cy - (t->origin_mode ? t->top : 0));
+		break;
 	case 'H': case 'f': vt_cursor_position(t, p(d, 1, 1) - 1, p(d, 0, 1) - 1); break;
-	case 'd': vt_cursor_position(t, t->cx, p(d, 0, 1) - 1); break;
+	case 'd':
+		vt_cursor_position(t, t->cx - (t->origin_mode ? t->left : 0), p(d, 0, 1) - 1);
+		break;
 	case 'I': vt_tab(t, p(d, 0, 1)); break;
 	case 'Z': vt_back_tab(t, p(d, 0, 1)); break;
 	case 'J': vt_erase_display(t, p(d, 0, 0), 0); break;

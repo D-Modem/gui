@@ -789,7 +789,7 @@ void vt_carriage_return(dmc_vt *t)
 void vt_backspace(dmc_vt *t)
 {
 	t->pending_wrap = 0;
-	if (t->cx > 0)
+	if (t->cx > 0 && t->cx != t->left)
 		t->cx--;
 }
 
@@ -941,6 +941,9 @@ void vt_set_region(dmc_vt *t, int top, int bottom)
 void vt_tab(dmc_vt *t, int n)
 {
 	int lc = vt_line_width(t, t->cy), start = t->cx, i;
+	/* A tab from the left of the right margin stops at this margin. */
+	if (t->cx <= t->right && t->right + 1 < lc)
+		lc = t->right + 1;
 	for (i = 0; i < n; i++) {
 		int x = t->cx + 1;
 		while (x < lc - 1 && !t->tabs[x])
@@ -953,12 +956,13 @@ void vt_tab(dmc_vt *t, int n)
 
 void vt_back_tab(dmc_vt *t, int n)
 {
-	int i;
+	/* Origin mode keeps the cursor in the margins. */
+	int i, first = t->origin_mode ? t->left : 0;
 	for (i = 0; i < n; i++) {
 		int x = t->cx - 1;
-		while (x > 0 && !t->tabs[x])
+		while (x > first && !t->tabs[x])
 			x--;
-		t->cx = x > 0 ? x : 0;
+		t->cx = x > first ? x : first;
 	}
 	t->pending_wrap = 0;
 }

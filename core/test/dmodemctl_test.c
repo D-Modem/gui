@@ -613,6 +613,32 @@ static void test_vt_coding_system(void)
 }
 
 /* DECRQPSR's reports, given back with DECRSPS */
+static void test_vt_format_in_margins(void)
+{
+	/* Backspace and tab stop at the margins of columns 5 to 12. */
+	dmc_vt *t = dmc_vt_new(20, 2, 0);
+	dmc_vt_set_profile(t, "vt420");
+	dmc_vt_feed(t, "\x1b[?69h\x1b[5;12s\x1b[1;6H\b\b\b", 21);
+	CHECK(dmc_vt_cursor_col(t) == 4);
+	dmc_vt_feed(t, "\t\t\t", 3);
+	CHECK(dmc_vt_cursor_col(t) == 11);
+	/* At the right of the margins they use the full screen. */
+	dmc_vt_feed(t, "\x1b[1;14H\t", 8);
+	CHECK(dmc_vt_cursor_col(t) == 16);
+	dmc_vt_feed(t, "\t", 1);
+	CHECK(dmc_vt_cursor_col(t) == 19);
+	/* In origin mode, HPA, CHA and VPA count from the margins. */
+	dmc_vt_feed(t, "\x1b[?6h\x1b[3`", 9);
+	CHECK(dmc_vt_cursor_col(t) == 6);
+	dmc_vt_feed(t, "\x1b[2d", 4);
+	CHECK(dmc_vt_cursor_col(t) == 6 && dmc_vt_cursor_row(t) == 1);
+	dmc_vt_feed(t, "\x1b[4G", 4);
+	CHECK(dmc_vt_cursor_col(t) == 7 && dmc_vt_cursor_row(t) == 1);
+	dmc_vt_feed(t, "\x1b[9Z", 4);
+	CHECK(dmc_vt_cursor_col(t) == 4);
+	dmc_vt_free(t);
+}
+
 static void test_vt_presentation_state(void)
 {
 	static const char *const reports[] = {
@@ -1470,6 +1496,7 @@ int main(int argc, char **argv)
 	test_vt_profiles();
 	test_vt_right_margin();
 	test_vt_coding_system();
+	test_vt_format_in_margins();
 	test_vt_presentation_state();
 	test_vt_noise();
 	test_vt_ascii();
