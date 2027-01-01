@@ -572,6 +572,35 @@ static int has_image(const dmc_vt *t)
 
 /* every profile given every octet and noise, every cell read: nothing
    breaks (run under ASan and UBSan in CI) */
+/* BS and HT at the last column of a full line, compared with xterm */
+static void test_vt_right_margin(void)
+{
+	/* the bytes, and the first two rows and the cursor after them */
+	static const struct {
+		const char *in, *row0, *row1;
+		int row, col;
+	} cases[] = {
+		{ "0123456789\b", "0123456789", "", 0, 8 },
+		{ "0123456789\b\b", "0123456789", "", 0, 7 },
+		{ "0123456789\b bZ", "01234567 b", "Z", 1, 1 },
+		{ "0123456789\b\b\t\tcZ", "012345678c", "Z", 1, 1 },
+		{ "0123456789\t", "0123456789", "", 0, 9 },
+		{ "0123456789\tX", "0123456789", "X", 1, 1 },
+		{ "0123456789\x1b[IX", "0123456789", "X", 1, 1 },
+		{ "01234567\tX", "01234567 X", "", 0, 9 },
+	};
+	size_t i;
+	for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+		dmc_vt *t = dmc_vt_new(10, 4, 0);
+		dmc_vt_feed(t, cases[i].in, (int)strlen(cases[i].in));
+		CHECK_STR(dmc_vt_text(t, 0), cases[i].row0);
+		CHECK_STR(dmc_vt_text(t, 1), cases[i].row1);
+		CHECK(dmc_vt_cursor_row(t) == cases[i].row);
+		CHECK(dmc_vt_cursor_col(t) == cases[i].col);
+		dmc_vt_free(t);
+	}
+}
+
 static void test_vt_noise(void)
 {
 	int i, k, y, x, n;
@@ -1398,6 +1427,7 @@ int main(int argc, char **argv)
 	test_diag(dir);
 	test_vt();
 	test_vt_profiles();
+	test_vt_right_margin();
 	test_vt_noise();
 	test_vt_ascii();
 	test_daemon();
