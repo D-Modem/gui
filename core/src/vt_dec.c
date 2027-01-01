@@ -94,24 +94,62 @@ void printer_line(struct vt_printer *p, int y)
 	buf_free(&b);
 }
 
-void printer_screen(struct vt_printer *p)
+/* lines to the printer, with the form feed of DECPFF
+   lines: a page's, from..to: the first and the last of them */
+static void printer_lines(struct vt_printer *p, struct vt_line **lines, int from,
+			  int to)
 {
 	dmc_buf b;
 	int y;
 	memset(&b, 0, sizeof(b));
-	for (y = 0; y < p->t->rows; y++) {
-		struct vt_line *l = vt_line(p->t, y);
-		line_text(l, 0, l->cols, &b);
+	for (y = from; y <= to; y++) {
+		line_text(lines[y], 0, lines[y]->cols, &b);
 		buf_addc(&b, '\n');
 	}
+	if (p->form_feed)
+		buf_addc(&b, '\f');
 	vt_print_out(p->t, buf_str(&b));
 	buf_free(&b);
+}
+
+/* the whole screen */
+void printer_screen(struct vt_printer *p)
+{
+	printer_lines(p, p->t->screen, 0, p->t->rows - 1);
+}
+
+/* the page, or only the scrolling region (DECPEX) */
+static void printer_page(struct vt_printer *p)
+{
+	if (p->region)
+		printer_lines(p, p->t->screen, p->t->top, p->t->bottom);
+	else
+		printer_screen(p);
+}
+
+/* each page that was used */
+void printer_pages(struct vt_printer *p)
+{
+	int i;
+	for (i = 0; i < VT_PAGES; i++) {
+		if (i == p->t->page)
+			printer_screen(p);
+		else if (p->t->pages[i])
+			printer_lines(p, p->t->pages[i], 0, p->t->rows - 1);
+	}
+}
+
+/* the setting of a DEC mode, NULL for none (DECPEX is the region when reset) */
+int *printer_mode(struct vt_printer *p, int m)
+{
+	return m == 18 ? &p->form_feed : m == 19 ? &p->region : NULL;
 }
 
 void printer_reset(struct vt_printer *p)
 {
 	p->controller = 0;
 	p->autop = 0;
+	p->region = p->form_feed = 0;
 	buf_clear(&p->buf);
 }
 
@@ -830,6 +868,7 @@ static void end_sub(struct dec *d)
 static void enter_vt52(struct dec *d)
 {
 	end_sub(d);
+	edit_reset(T(d));
 	d->sub = vt52_new(T(d), G_DEC_GRAPHICS, "\x1b/Z", sub_exit, d);
 	d->sub_tek = 0;
 }
@@ -851,10 +890,14 @@ static void print_char(struct dec *d, int32_t cp)
 {
 	dmc_vt *t = T(d);
 	uint32_t c = sets_map(d, (uint32_t)cp, t->charset == CS_LATIN1);
-	if (d->status_active)
+	if (d->status_active) {
 		status_print(t, (int32_t)c, t->style);
-	else
-		vt_print(t, (int32_t)c);
+		return;
+	}
+	/* auto print: the character wraps to the next line */
+	if (d->printer.autop && t->pending_wrap && t->autowrap && wcwidth_of(c) > 0)
+		printer_line(&d->printer, t->cy);
+	vt_print(t, (int32_t)c);
 }
 
 static void start_csi(struct dec *d)
@@ -880,6 +923,21 @@ static void start_dcs(struct dec *d)
 	d->state = S_DCS;
 }
 
+/* SSA, ESA, SPA and EPA: the ends of the areas that are sent in edit mode
+   and that aren't erased
+   cp: the last character of the 7-bit form */
+static void marked_area(struct dec *d, int32_t cp)
+{
+	if (XTERM(d) || d->level < 3)
+		return;
+	switch (cp) {
+	case 'F': if (T(d)->edit.available) edit_start_area(T(d), A_SELECTED); break;
+	case 'G': if (T(d)->edit.available) edit_end_area(T(d), A_SELECTED); break;
+	case 'V': edit_start_area(T(d), A_PROTECTED); break;
+	case 'W': edit_end_area(T(d), A_PROTECTED); break;
+	}
+}
+
 static void ground(struct dec *d, int32_t cp)
 {
 	dmc_vt *t = T(d);
@@ -900,6 +958,7 @@ static void ground(struct dec *d, int32_t cp)
 		case 0x85: vt_carriage_return(t); vt_index(t); break;
 		case 0x8d: vt_reverse_index(t); break;
 		case 0x88: vt_set_tab(t); break;
+		case 0x86: case 0x87: case 0x96: case 0x97: marked_area(d, cp - 0x40); break;
 		}
 		return;
 	}
@@ -1021,6 +1080,23 @@ static void forward_index(dmc_vt *t)
 		delete_columns(t, t->left, 1);
 }
 
+/* DA1, with the extension 13 when the user allows local editing */
+static void primary_attributes(struct dec *d)
+{
+	const char *s = d->p->da1, *after = strstr(s, ";9");
+	if (T(d)->edit.available && after)
+		vt_replyf(T(d), "%.*s;13%s", (int)(after + 2 - s), s, after + 2);
+	else
+		vt_reply(T(d), s);
+}
+
+void dec_sets_in_use(const dmc_vt *t, int *level, int *preferred)
+{
+	const struct dec *d = (const struct dec *)t->interp;
+	*level = d->level;
+	*preferred = d->preferred;
+}
+
 static void esc(struct dec *d, int32_t cp)
 {
 	dmc_vt *t = T(d);
@@ -1052,8 +1128,10 @@ static void esc(struct dec *d, int32_t cp)
 	case 'E': vt_carriage_return(t); vt_index(t); break;
 	case 'M': vt_reverse_index(t); break;
 	case 'H': vt_set_tab(t); break;
+	case 'F': case 'G': case 'V': case 'W': marked_area(d, cp); break;
+	case '5': edit_transmit(t); break;
 	case 'c': vt_full_reset(t); break;
-	case 'Z': vt_reply(t, d->p->da1); break;
+	case 'Z': primary_attributes(d); break;
 	case 'n': if (d->level >= 2) d->gl = 2; break;
 	case 'o': if (d->level >= 2) d->gl = 3; break;
 	case '~': if (d->level >= 2) d->gr = 1; break;
@@ -1127,6 +1205,11 @@ static void vt420_mode(struct dec *d, int m, int on)
 static void dec_mode(struct dec *d, int m, int on)
 {
 	dmc_vt *t = T(d);
+	int *printing = HAS(d, F_PRINTER) ? printer_mode(&d->printer, m) : NULL;
+	if (printing)
+		*printing = m == 19 ? !on : on;
+	if (printing || edit_mode(t, m, 1, on))
+		return;
 	switch (m) {
 	case 1: t->app_cursor = on; break;
 	case 2: if (!on) enter_vt52(d); break;
@@ -1169,7 +1252,12 @@ static void dec_mode(struct dec *d, int m, int on)
 static int dec_mode_state(struct dec *d, int m)
 {
 	dmc_vt *t = T(d);
-	int r = 0;
+	int r = edit_mode_state(t, m, 1);
+	const int *printing = HAS(d, F_PRINTER) ? printer_mode(&d->printer, m) : NULL;
+	if (printing)
+		return b12(m == 19 ? !*printing : *printing);
+	if (r)
+		return r;
 	if (d->vt420 && d->level >= 4) {
 		switch (m) {
 		case 66: return b12(t->app_keypad);
@@ -1212,7 +1300,7 @@ static int ansi_mode_state(struct dec *d, int m)
 		return b12(T(d)->insert_mode);
 	if (m == 20)
 		return b12(T(d)->newline_mode);
-	return 0;
+	return d->level >= 3 && !XTERM(d) ? edit_mode_state(T(d), m, 0) : 0;
 }
 
 static void ansi_mode(struct dec *d, int m, int on)
@@ -1221,6 +1309,8 @@ static void ansi_mode(struct dec *d, int m, int on)
 		T(d)->insert_mode = on;
 	else if (m == 20)
 		T(d)->newline_mode = on;
+	else if (d->level >= 3 && !XTERM(d))
+		edit_mode(T(d), m, 0, on);
 }
 
 static void window_report(struct dec *d, int op)
@@ -1900,6 +1990,8 @@ static void dispatch_csi(struct dec *d, int final)
 		return;
 	if (vt420_csi(d, c))
 		return;
+	if (edit_csi(t, d->marker, d->inter, c, d->params, mini(d->nparams, NPARAMS)))
+		return;
 	if (d->status_active && status_csi(d, c))
 		return;
 	if (d->marker == '?') {
@@ -1923,6 +2015,8 @@ static void dispatch_csi(struct dec *d, int final)
 				case 1: printer_line(&d->printer, t->cy); break;
 				case 4: d->printer.autop = 0; break;
 				case 5: d->printer.autop = 1; break;
+				case 10: printer_screen(&d->printer); break;
+				case 11: printer_pages(&d->printer); break;
 				}
 			break;
 		}
@@ -2021,7 +2115,7 @@ static void dispatch_csi(struct dec *d, int final)
 		else if (p(d, 0, 0) == 6)
 			vt_replyf(t, "\x1b[%d;%dR", cursor_row(t) + 1, cursor_col(t) + 1);
 		break;
-	case 'c': if (p(d, 0, 0) == 0) vt_reply(t, d->p->da1); break;
+	case 'c': if (p(d, 0, 0) == 0) primary_attributes(d); break;
 	case 'r': vt_set_region(t, p(d, 0, 1) - 1, p(d, 1, t->rows) - 1); break;
 	case 's': vt_save_cursor(t); break;
 	case 'u': vt_restore_cursor(t); break;
@@ -2043,7 +2137,7 @@ static void dispatch_csi(struct dec *d, int final)
 	case 'i':
 		if (HAS(d, F_PRINTER)) {
 			if (p(d, 0, 0) == 0)
-				printer_screen(&d->printer);
+				printer_page(&d->printer);
 			else if (p(d, 0, 0) == 5)
 				printer_start(&d->printer);
 		}

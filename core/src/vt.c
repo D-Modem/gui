@@ -996,39 +996,55 @@ void vt_tab_stops(const dmc_vt *t, dmc_buf *out)
 		}
 }
 
-static void erase(struct vt_line *l, int from, int to, vt_style e, int selective)
+/* erase cells of a line, except the protected ones
+   e: the look of the erased cells
+   selective: DECSED and DECSEL, which ERM doesn't change */
+static void erase(const dmc_vt *t, struct vt_line *l, int from, int to, vt_style e,
+		  int selective)
 {
-	int x;
-	if (!selective) {
-		if (from <= 0 && to >= l->cols)
+	int x, kept = 0, whole = from <= 0 && to >= l->cols;
+	if (!selective && t->edit.erase_all && !t->edit.available) {
+		if (whole)
 			line_blank(l, e);
 		else
 			line_clear(l, from, to, e);
 		return;
 	}
-	for (x = from < 0 ? 0 : from; x < to && x < l->cols; x++)
-		if (!(st_attrs(l->st[x]) & A_PROTECTED))
-			line_clear(l, x, x + 1, e);
+	for (x = from < 0 ? 0 : from; x < to && x < l->cols; x++) {
+		int a = st_attrs(l->st[x]);
+		if ((selective && (a & A_PROTECTED)) || edit_keeps(t, a))
+			kept = 1;
+		else
+			line_clear(l, x, x + 1, st_with_attrs(e, a & A_SELECTED));
+	}
+	if (whole && !kept && !selective) {
+		l->wrapped = 0;
+		l->size = LS_SINGLE;
+	}
 }
 
 void vt_erase_display(dmc_vt *t, int mode, int selective)
 {
 	vt_style e = st_erased(t->style);
-	int y;
+	/* in edit mode DECSED stays in the margins */
+	int inside = selective && t->edit.on;
+	int y, first = inside ? t->top : 0, end = inside ? t->bottom + 1 : t->rows;
+	if (inside && (t->cy < first || t->cy >= end))
+		return;
 	switch (mode) {
 	case 0:
-		erase(t->screen[t->cy], t->cx, t->cols, e, selective);
-		for (y = t->cy + 1; y < t->rows; y++)
-			erase(t->screen[y], 0, t->cols, e, selective);
+		erase(t, t->screen[t->cy], t->cx, t->cols, e, selective);
+		for (y = t->cy + 1; y < end; y++)
+			erase(t, t->screen[y], 0, t->cols, e, selective);
 		break;
 	case 1:
-		for (y = 0; y < t->cy; y++)
-			erase(t->screen[y], 0, t->cols, e, selective);
-		erase(t->screen[t->cy], 0, t->cx + 1, e, selective);
+		for (y = first; y < t->cy; y++)
+			erase(t, t->screen[y], 0, t->cols, e, selective);
+		erase(t, t->screen[t->cy], 0, t->cx + 1, e, selective);
 		break;
 	case 2:
-		for (y = 0; y < t->rows; y++)
-			erase(t->screen[y], 0, t->cols, e, selective);
+		for (y = first; y < end; y++)
+			erase(t, t->screen[y], 0, t->cols, e, selective);
 		/* ANSI.SYS homes the cursor with ESC[2J; BBSes count on it */
 		if (t->home_on_clear)
 			t->cx = t->cy = 0;
@@ -1045,9 +1061,9 @@ void vt_erase_line(dmc_vt *t, int mode, int selective)
 	vt_style e = st_erased(t->style);
 	struct vt_line *l = t->screen[t->cy];
 	switch (mode) {
-	case 0: erase(l, t->cx, t->cols, e, selective); break;
-	case 1: erase(l, 0, t->cx + 1, e, selective); break;
-	case 2: erase(l, 0, t->cols, e, selective); break;
+	case 0: erase(t, l, t->cx, t->cols, e, selective); break;
+	case 1: erase(t, l, 0, t->cx + 1, e, selective); break;
+	case 2: erase(t, l, 0, t->cols, e, selective); break;
 	}
 	if (mode != 1)
 		l->wrapped = 0;
@@ -1056,47 +1072,59 @@ void vt_erase_line(dmc_vt *t, int mode, int selective)
 
 void vt_erase_chars(dmc_vt *t, int n)
 {
-	line_clear(t->screen[t->cy], t->cx, t->cx + n, st_erased(t->style));
+	erase(t, t->screen[t->cy], t->cx, t->cx + n, st_erased(t->style), 0);
 	t->pending_wrap = 0;
 }
 
 void vt_insert_chars(dmc_vt *t, int n)
 {
-	if (vt_within_margins(t))
+	if (vt_within_margins(t)) {
+		uint8_t *marks = edit_keep_marks(t, t->cy, t->cy);
 		line_insert_cells(t->screen[t->cy], t->cx, n, st_erased(t->style),
-				  t->right + 1);
+				  edit_line_end(t));
+		edit_put_marks(t, t->cy, t->cy, marks);
+	}
 	t->pending_wrap = 0;
 }
 
 void vt_delete_chars(dmc_vt *t, int n)
 {
-	if (vt_within_margins(t))
+	if (vt_within_margins(t)) {
+		uint8_t *marks = edit_keep_marks(t, t->cy, t->cy);
 		line_delete_cells(t->screen[t->cy], t->cx, n, st_erased(t->style),
-				  t->right + 1);
+				  edit_line_end(t));
+		edit_put_marks(t, t->cy, t->cy, marks);
+	}
 	t->pending_wrap = 0;
 }
 
 void vt_insert_lines(dmc_vt *t, int n)
 {
-	int i, k;
-	if (t->cy < t->top || t->cy > t->bottom || !vt_within_margins(t))
+	int i, k, last = edit_last_line(t);
+	uint8_t *marks;
+	if (t->cy < t->top || t->cy > last || !vt_within_margins(t))
 		return;
-	k = n < t->bottom - t->cy + 1 ? n : t->bottom - t->cy + 1;
+	marks = edit_keep_marks(t, t->cy, last);
+	k = n < last - t->cy + 1 ? n : last - t->cy + 1;
 	for (i = 0; i < k; i++)
-		vt_scroll_down(t, t->cy, t->bottom);
+		vt_scroll_down(t, t->cy, last);
+	edit_put_marks(t, t->cy, last, marks);
 	t->cx = t->left;
 	t->pending_wrap = 0;
 }
 
 void vt_delete_lines(dmc_vt *t, int n)
 {
-	int i, k, y;
-	if (t->cy < t->top || t->cy > t->bottom || !vt_within_margins(t))
+	int i, k, y, last = edit_last_line(t);
+	uint8_t *marks;
+	if (t->cy < t->top || t->cy > last || !vt_within_margins(t))
 		return;
-	k = n < t->bottom - t->cy + 1 ? n : t->bottom - t->cy + 1;
+	marks = edit_keep_marks(t, t->cy, last);
+	k = n < last - t->cy + 1 ? n : last - t->cy + 1;
 	if (!full_width(t)) {
 		for (i = 0; i < k; i++)
-			vt_scroll_up(t, t->cy, t->bottom);
+			vt_scroll_up(t, t->cy, last);
+		edit_put_marks(t, t->cy, last, marks);
 		t->cx = t->left;
 		t->pending_wrap = 0;
 		return;
@@ -1104,11 +1132,12 @@ void vt_delete_lines(dmc_vt *t, int n)
 	for (i = 0; i < k; i++) {
 		/* (not to the scrollback: the region starts at the cursor) */
 		struct vt_line *gone = t->screen[t->cy];
-		for (y = t->cy; y < t->bottom; y++)
+		for (y = t->cy; y < last; y++)
 			t->screen[y] = t->screen[y + 1];
 		line_blank(gone, st_erased(t->style));
-		t->screen[t->bottom] = gone;
+		t->screen[last] = gone;
 	}
+	edit_put_marks(t, t->cy, last, marks);
 	t->cx = 0;
 	t->pending_wrap = 0;
 }
@@ -1183,6 +1212,7 @@ void vt_soft_reset(dmc_vt *t)
 	t->bottom = t->rows - 1;
 	vt_set_lr_margins(t, 0);
 	t->style = ST_NORMAL;
+	edit_reset(t);
 	if (t->interp && t->interp->ops->soft_reset)
 		t->interp->ops->soft_reset(t->interp);
 	t->saved_main.set = 0;
@@ -1301,6 +1331,7 @@ static void use_profile(dmc_vt *t, const struct vt_profile *p)
 		t->interp = NULL;
 	}
 	t->profile = p;
+	dmc_vt_set_local_editing(t, t->edit.available);
 	t->host_font = NULL;
 	t->charset = p->charset >= 0 ? p->charset : t->user_charset;
 	t->home_on_clear = p->home_on_clear;
@@ -1557,6 +1588,7 @@ void dmc_vt_resize(dmc_vt *t, int cols, int rows)
 	if (cols < 1 || rows < 1 || (cols == t->cols && rows == t->rows))
 		return;
 	was_alt = vt_alt_screen(t);
+	t->edit.selected = t->edit.guarded = t->edit.sent_to = 0;
 	drop_pages(t);
 	for (i = 0; i < t->hist_n; i++)
 		line_resize(hist_at(t, i), cols);
