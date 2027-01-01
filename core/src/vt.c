@@ -783,11 +783,13 @@ void vt_carriage_return(dmc_vt *t)
 	t->pending_wrap = 0;
 }
 
+/* BS: one column to the left, also when the line is full and the next
+   character would wrap, as on a DEC terminal and xterm
+   t: the terminal */
 void vt_backspace(dmc_vt *t)
 {
-	if (t->pending_wrap)
-		t->pending_wrap = 0;
-	else if (t->cx > 0)
+	t->pending_wrap = 0;
+	if (t->cx > 0)
 		t->cx--;
 }
 
@@ -931,16 +933,22 @@ void vt_set_region(dmc_vt *t, int top, int bottom)
 	vt_cursor_position(t, 0, 0);
 }
 
+/* HT and CHT: to the next tab stops or the last column. When the line is
+   full and the cursor cannot move, the next character still wraps, as on
+   a DEC terminal and xterm
+   t: the terminal
+   n: the number of stops */
 void vt_tab(dmc_vt *t, int n)
 {
-	int lc = vt_line_width(t, t->cy), i;
+	int lc = vt_line_width(t, t->cy), start = t->cx, i;
 	for (i = 0; i < n; i++) {
 		int x = t->cx + 1;
 		while (x < lc - 1 && !t->tabs[x])
 			x++;
 		t->cx = x < lc - 1 ? x : lc - 1;
 	}
-	t->pending_wrap = 0;
+	if (t->cx != start)
+		t->pending_wrap = 0;
 }
 
 void vt_back_tab(dmc_vt *t, int n)
