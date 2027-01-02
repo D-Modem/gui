@@ -32,6 +32,9 @@
 #define RECORD_BYTES 16
 /* the largest image put together (64 MB) */
 #define MAX_IMAGE (64LL << 20)
+/* the most memory the records that came may take (data and the list of
+   them): an image of MAX_IMAGE in records of RECORD_BYTES fits */
+#define MAX_HELD (4 * MAX_IMAGE)
 #define FIRST_MS 60000
 #define PAUSE_MS 10000
 /* a line longer than any record: the rest of it dropped */
@@ -67,8 +70,18 @@ static void dec_free(void *p)
 	free(d);
 }
 
+/* a data record's n bytes b at addr kept: 1, or 0 when memory ran out or
+   the records take more than MAX_HELD */
 static int put(struct decoder *d, long long addr, const unsigned char *b, int n)
 {
+	if (n == 0) {
+		/* (no data: nothing of the image) */
+		d->records++;
+		return 1;
+	}
+	if ((long long)d->dn + n + (d->nchunks + 1LL) * (long long)sizeof(*d->chunks) >
+	    MAX_HELD)
+		return 0;
 	if (d->nchunks == d->cap) {
 		int cap = d->cap ? d->cap * 2 : 64;
 		struct chunk *c = (struct chunk *)realloc(d->chunks, sizeof(*c) * (size_t)cap);
@@ -87,8 +100,7 @@ static int put(struct decoder *d, long long addr, const unsigned char *b, int n)
 		d->data = p;
 		d->dcap = cap;
 	}
-	if (n > 0)
-		memcpy(d->data + d->dn, b, (size_t)n);
+	memcpy(d->data + d->dn, b, (size_t)n);
 	d->chunks[d->nchunks].addr = addr;
 	d->chunks[d->nchunks].off = d->dn;
 	d->chunks[d->nchunks].len = n;
@@ -150,6 +162,12 @@ static int dec_line(struct decoder *d, const char *raw)
 		if (sum & 0xff) {
 			snprintf(d->why, sizeof(d->why),
 				 "Intel HEX: a checksum is wrong: %.80s", l);
+			return -1;
+		}
+		/* (an extended address is two bytes) */
+		if ((b[3] == 2 || b[3] == 4) && b[0] != 2) {
+			snprintf(d->why, sizeof(d->why),
+				 "Intel HEX: an extended address's length is wrong: %.80s", l);
 			return -1;
 		}
 		int addr = (b[1] << 8) | b[2];

@@ -12,6 +12,7 @@
  *                 packet ends it.
  */
 #include <ctype.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -766,8 +767,11 @@ void kermit_receive(dmc_xfer *x)
 				if (tag == '1') {
 					xfer_size(x, strtoll(v, NULL, 10));
 				} else if (tag == '!') {
-					if (xfer_size_now(x) < 0)
-						xfer_size(x, strtoll(v, NULL, 10) * 1024);
+					/* (in KB; a size too large for bytes: not known) */
+					long long kb = strtoll(v, NULL, 10);
+					if (xfer_size_now(x) < 0 && kb >= 0 &&
+					    kb <= LLONG_MAX / 1024)
+						xfer_size(x, kb * 1024);
 				} else if (tag == '#') {
 					mtime = parse_date(v);
 				}

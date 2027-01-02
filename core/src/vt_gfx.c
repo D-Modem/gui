@@ -16,6 +16,12 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+/* past this, a line's pixels are not stepped along off the picture */
+#define LINE_FAR (1 << 15)
+/* the most lines in an arc: a pixel each up to a radius of 1300, and within
+   half a pixel of the curve up to one of millions */
+#define ARC_STEPS 8192
+
 static int clampi(int v, int lo, int hi)
 {
 	return v < lo ? lo : v > hi ? hi : v;
@@ -31,9 +37,12 @@ static int mini(int a, int b)
 	return a < b ? a : b;
 }
 
+/* v to the nearest whole number, held to +-RASTER_FAR (not a number: 0) */
 static int roundi(double v)
 {
-	return (int)floor(v + 0.5);
+	if (!(v > -RASTER_FAR))
+		return v < 0 ? -RASTER_FAR : 0;
+	return v < RASTER_FAR ? (int)floor(v + 0.5) : RASTER_FAR;
 }
 
 /* ------------------------------------------------------------------ */
@@ -317,14 +326,19 @@ void raster_free(struct raster *r)
 	}
 }
 
+int raster_near(long long v)
+{
+	return v < -RASTER_FAR ? -RASTER_FAR : v > RASTER_FAR ? RASTER_FAR : (int)v;
+}
+
 int raster_px(const struct raster *r, int x)
 {
-	return (int)((long long)x * r->width / r->lw);
+	return raster_near((long long)x * r->width / r->lw);
 }
 
 int raster_py(const struct raster *r, int y)
 {
-	return (int)((long long)y * r->height / r->lh);
+	return raster_near((long long)y * r->height / r->lh);
 }
 
 void raster_clear(struct raster *r, uint32_t c)
@@ -332,6 +346,7 @@ void raster_clear(struct raster *r, uint32_t c)
 	int i, n = r->width * r->height;
 	for (i = 0; i < n; i++)
 		r->px[i] = c;
+	r->work += n;
 	r->dirty = 1;
 }
 
@@ -358,13 +373,53 @@ void raster_point(struct raster *r, int x, int y)
 	put(r, raster_px(r, x), raster_py(r, y), 1);
 }
 
+/* the part of the line from a to b along one axis that is in 0..size - 1,
+   as the fractions from..to of its length; 0 if there's none */
+static int clip_axis(int a, int b, int size, double *from, double *to)
+{
+	double d = (double)b - a, t0, t1, swap;
+	if (d == 0)
+		return a >= 0 && a < size;
+	t0 = -a / d;
+	t1 = (size - 1 - (double)a) / d;
+	if (t0 > t1) {
+		swap = t0;
+		t0 = t1;
+		t1 = swap;
+	}
+	if (t0 > *from)
+		*from = t0;
+	if (t1 < *to)
+		*to = t1;
+	return *from <= *to;
+}
+
 static void pixel_line(struct raster *r, int ax, int ay, int bx, int by)
 {
-	int x = ax, y = ay, dx = abs(bx - ax), dy = -abs(by - ay);
-	int sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1, err = dx + dy, e2;
+	int x, y, dx, dy, sx, sy, err, e2;
+	/* (a line with an end far off the picture: only its part in the
+	   picture is stepped along) */
+	if (maxi(maxi(abs(ax), abs(ay)), maxi(abs(bx), abs(by))) > LINE_FAR) {
+		double from = 0, to = 1, lx = (double)bx - ax, ly = (double)by - ay;
+		if (!clip_axis(ax, bx, r->width, &from, &to) ||
+		    !clip_axis(ay, by, r->height, &from, &to))
+			return;
+		bx = roundi(ax + lx * to);
+		by = roundi(ay + ly * to);
+		ax = roundi(ax + lx * from);
+		ay = roundi(ay + ly * from);
+	}
+	x = ax;
+	y = ay;
+	dx = abs(bx - ax);
+	dy = -abs(by - ay);
+	sx = ax < bx ? 1 : -1;
+	sy = ay < by ? 1 : -1;
+	err = dx + dy;
+	r->work += maxi(dx, -dy) + 1;
 	for (;;) {
-		put(r, x, y, (r->pattern & (0x80 >> (r->pattern_step & 7))) != 0);
-		r->pattern_step++;
+		put(r, x, y, (r->pattern & (0x80 >> r->pattern_step)) != 0);
+		r->pattern_step = (r->pattern_step + 1) & 7;
 		if (x == bx && y == by)
 			break;
 		e2 = 2 * err;
@@ -389,15 +444,16 @@ static void pixel_arc(struct raster *r, int cx, int cy, double rx, double ry,
 		      double start, double sweep)
 {
 	double big = rx > ry ? rx : ry;
-	int steps = (int)(fabs(sweep) / 360 * (big * 2 > 8.0 ? big * 2 : 8.0) * M_PI);
-	int lx = 0, ly = 0, i;
-	if (steps < 16)
-		steps = 16;
-	if (steps > 100000)
-		steps = 100000;
+	int steps, lx = 0, ly = 0, i;
+	/* (past a whole turn it would only be drawn again) */
+	sweep = sweep > 360 ? 360 : sweep < -360 ? -360 : sweep;
+	steps = clampi(roundi(fabs(sweep) / 360 * (big * 2 > 8.0 ? big * 2 : 8.0) * M_PI),
+		       16, ARC_STEPS);
+	r->work += 64LL * steps;
 	for (i = 0; i <= steps; i++) {
 		double a = (start + sweep * i / steps) * M_PI / 180;
-		int x = cx + roundi(rx * cos(a)), y = cy - roundi(ry * sin(a));
+		int x = raster_near((long long)cx + roundi(rx * cos(a)));
+		int y = raster_near((long long)cy - roundi(ry * sin(a)));
 		if (i > 0)
 			pixel_line(r, lx, ly, x, y);
 		lx = x;
@@ -482,6 +538,7 @@ void raster_fill(struct raster *r, const int *xy, int n)
 	bottom = mini(bottom, r->height - 1);
 	for (y = top; y <= bottom; y++) {
 		int nx = 0;
+		r->work += 4LL * n;
 		for (i = 0; i < n; i++) {
 			int x0 = p[2 * i], y0 = p[2 * i + 1];
 			int x1 = p[2 * ((i + 1) % n)], y1 = p[2 * ((i + 1) % n) + 1];
@@ -492,7 +549,8 @@ void raster_fill(struct raster *r, const int *xy, int n)
 		}
 		qsort(xs, nx, sizeof(int), cmp_int);
 		for (k = 0; k + 1 < nx; k += 2) {
-			int a = maxi(xs[k], -1), b = mini(xs[k + 1], r->width);
+			int a = maxi(xs[k], 0), b = mini(xs[k + 1], r->width - 1);
+			r->work += maxi(b - a, 0);
 			for (x = a; x <= b; x++)
 				fill_pixel(r, x, y);
 		}
@@ -631,6 +689,9 @@ static void glyph(struct raster *r, uint32_t cp, int x, int y,
 	top = raster_py(r, y);
 	w = maxi(1, raster_px(r, x + cw) - left);
 	h = maxi(1, raster_py(r, y + ch) - top);
+	if (left >= r->width || top >= r->height || left + w <= 0 || top + h <= 0)
+		return;
+	r->work += (long long)w * h;
 	for (yy = 0; yy < h; yy++) {
 		/* (shrunk: the rows it covers merged, so a thin stroke stays) */
 		int r0 = yy * f->h / h, r1 = maxi(r0 + 1, (yy + 1) * f->h / h), k;

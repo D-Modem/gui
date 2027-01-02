@@ -47,7 +47,7 @@ typedef struct {
 /* n bytes put at the end of o */
 static void put(out_t *o, const void *b, size_t n)
 {
-	if (o->bad)
+	if (o->bad || !n)
 		return;
 	if (o->len + n > o->cap) {
 		size_t c = o->cap ? o->cap * 2 : 256;
@@ -748,6 +748,10 @@ int dmc_argon2(int type, uint32_t mem_kib, uint32_t passes, uint32_t lanes,
 
 /* -- the file -- */
 
+/* the most work (KiB of memory by passes) that a file's key derivation may
+   ask for: 16 GiB filled, 160 times what PuTTYgen asks for by default */
+#define ARGON2_MAX_WORK (16ULL << 20)
+
 /* a header's value (to the line's end) in text, or NULL */
 static const char *header(const char *text, const char *name, size_t *len)
 {
@@ -999,7 +1003,7 @@ static char *openssh_text(const unsigned char *pub, size_t publen,
 int dmc_ppk_to_openssh(const char *text, const char *passphrase, char **out)
 {
 	out_t pub = { 0 }, priv = { 0 }, mac = { 0 };
-	const char *first, *alg, *enc, *comment;
+	const char *alg, *enc, *comment;
 	size_t alglen, enclen, commentlen, pl;
 	unsigned char want[32], got[32], keys[80], salt[64];
 	int version, encrypted, r = -1, i, maclen;
@@ -1013,8 +1017,11 @@ int dmc_ppk_to_openssh(const char *text, const char *passphrase, char **out)
 		version = 3;
 	else
 		return -1;
-	first = text + 23;
-	alg = first;
+	/* (the algorithm's name after the colon and its spaces; a file cut
+	   short has none) */
+	alg = text + 22;
+	while (*alg == ' ')
+		alg++;
 	alglen = strcspn(alg, "\r\n");
 	while (alglen && alg[alglen - 1] == ' ')
 		alglen--;
@@ -1054,6 +1061,9 @@ int dmc_ppk_to_openssh(const char *text, const char *passphrase, char **out)
 			int saltlen = hex_header(text, "Argon2-Salt", salt, sizeof salt);
 			int type;
 			if (!kdf || mem < 0 || passes < 0 || par < 0 || saltlen < 0)
+				goto done;
+			/* (a damaged file can ask for hours of work) */
+			if ((uint64_t)mem * (uint64_t)passes > ARGON2_MAX_WORK)
 				goto done;
 			if (kn == 8 && !memcmp(kdf, "Argon2id", 8))
 				type = 2;

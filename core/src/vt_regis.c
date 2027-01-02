@@ -29,6 +29,11 @@
 #define STEPS 8
 #define MAX_POS 4
 #define MAX_CHARS 256
+/* the most work that macrographs can ask for in one piece of the string
+   (each can run others many times over): a pixel gone over is 1, a
+   character of theirs MACRO_CHAR */
+#define MAX_MACRO (1LL << 27)
+#define MACRO_CHAR 16
 
 static const int patterns[10] = {
 	0x00, 0xff, 0xf0, 0xe4, 0xaa, 0xea, 0x88, 0x84, 0xc8, 0xee
@@ -156,6 +161,8 @@ struct regis {
 	int background;
 	int ax1, ay1, ax2, ay2;
 	struct cps macros[26];
+	long long macro_end;    /* where work() is when MAX_MACRO is used up */
+	long long macro_text;   /* the macrographs' characters run */
 	int has_macro[26];
 	struct alphabet alpha[4];
 	int loading;
@@ -438,8 +445,8 @@ static int next_arg(struct cursor *c, struct pos *p, struct opt **g, int *ng,
 
 static int map(int v, int a, int b, int size)
 {
-	int span = b == a ? 1 : b - a;
-	return (int)((long long)(v - a) * (size - 1) / span);
+	long long span = b == a ? 1 : (long long)b - a;
+	return raster_near(((long long)v - a) * (size - 1) / span);
 }
 
 static int dx(const struct regis *g, int ux)
@@ -454,28 +461,28 @@ static int dy(const struct regis *g, int uy)
 
 static void user(const struct regis *g, int sx, int sy, int *ux, int *uy)
 {
-	*ux = g->ax1 + (int)((long long)sx * (g->ax2 - g->ax1) / (RW - 1));
-	*uy = g->ay1 + (int)((long long)sy * (g->ay2 - g->ay1) / (RH - 1));
+	*ux = raster_near(g->ax1 + sx * ((long long)g->ax2 - g->ax1) / (RW - 1));
+	*uy = raster_near(g->ay1 + sy * ((long long)g->ay2 - g->ay1) / (RH - 1));
 }
 
 static void resolve(const struct regis *g, const struct pos *p, int *x, int *y)
 {
-	*x = !p->x.has ? g->x : p->x.relative ? g->x + p->x.value : p->x.value;
-	*y = !p->y.has ? g->y : p->y.relative ? g->y + p->y.value : p->y.value;
+	*x = raster_near((p->x.has && !p->x.relative ? 0LL : g->x) + p->x.value);
+	*y = raster_near((p->y.has && !p->y.relative ? 0LL : g->y) + p->y.value);
 }
 
 static void step(const struct regis *g, int d, int *x, int *y)
 {
 	int m = g->w.multiplier, sx = dirs[d & 7][0], sy = dirs[d & 7][1];
-	int ux = sx * m * (g->ax2 - g->ax1) / (RW - 1);
-	int uy = sy * m * (g->ay2 - g->ay1) / (RH - 1);
-	*x = g->x + (ux == 0 ? sx * m : ux);
-	*y = g->y + (uy == 0 ? sy * m : uy);
+	long long ux = sx * m * ((long long)g->ax2 - g->ax1) / (RW - 1);
+	long long uy = sy * m * ((long long)g->ay2 - g->ay1) / (RH - 1);
+	*x = raster_near(g->x + (ux == 0 ? sx * m : ux));
+	*y = raster_near(g->y + (uy == 0 ? sy * m : uy));
 }
 
 static int roundi(double v)
 {
-	return (int)floor(v + 0.5);
+	return raster_near((long long)floor(v + 0.5));
 }
 
 static int clampi(int v, int lo, int hi)
@@ -1093,14 +1100,14 @@ static void cmd_text(struct regis *g, struct cursor *c, int *temp)
 					if (q->npos > 0) {
 						int unit = q->letter == 'M' ? 10 : 1;
 						if (q->positions[0].x.has)
-							g->text.cell_w = clampi(q->positions[0].x.value * unit, 1, RW);
+							g->text.cell_w = clampi(clampi(q->positions[0].x.value, 0, RW) * unit, 1, RW);
 						if (q->positions[0].y.has)
-							g->text.cell_h = clampi(q->positions[0].y.value * unit, 1, RH);
+							g->text.cell_h = clampi(clampi(q->positions[0].y.value, 0, RH) * unit, 1, RH);
 					}
 					break;
 				case 'H':
 					if (q->has_num)
-						g->text.cell_h = clampi(10 * q->num, 1, RH);
+						g->text.cell_h = clampi(10 * clampi(q->num, 0, RH), 1, RH);
 					break;
 				case 'D':
 					if (q->has_num) {
@@ -1336,6 +1343,12 @@ static int find_close(const uint32_t *s, int n, int from)
 	return -1;
 }
 
+/* the work done so far: the pixels gone over, the macrographs' characters */
+static long long work(const struct regis *g)
+{
+	return (g->layer.r ? g->layer.r->work : 0) + g->macro_text * MACRO_CHAR;
+}
+
 static int macrograph(struct regis *g, const uint32_t *s, int n, int i,
 		      int final, int depth)
 {
@@ -1369,11 +1382,13 @@ static int macrograph(struct regis *g, const uint32_t *s, int n, int i,
 		return i + 2;
 	}
 	k = (int)upper(c) - 'A';
-	if (depth < MAX_DEPTH && k >= 0 && k < 26 && g->has_macro[k]) {
+	if (depth < MAX_DEPTH && k >= 0 && k < 26 && g->has_macro[k] &&
+	    work(g) < g->macro_end) {
 		/* (a copy: the macro may redefine itself) */
 		struct cps m;
 		int j;
 		memset(&m, 0, sizeof(m));
+		g->macro_text += g->macros[k].n + 1;
 		for (j = 0; j < g->macros[k].n; j++)
 			cps_add(&m, g->macros[k].p[j]);
 		run(g, m.p, m.n, 1, depth + 1);
@@ -1434,6 +1449,7 @@ static void run_pending(struct regis *g, int final)
 	int used;
 	if (!g->pending.n)
 		return;
+	g->macro_end = work(g) + MAX_MACRO;
 	used = run(g, g->pending.p, g->pending.n, final, 0);
 	if (used >= g->pending.n) {
 		g->pending.n = 0;

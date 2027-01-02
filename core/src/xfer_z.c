@@ -998,7 +998,7 @@ static void stream(struct z *z, long long start, int zstd)
 				int o = 0;
 				do {
 					int k = fn - o < BLOCK ? fn - o : BLOCK;
-					send_data(z, z->frame + o, k, o + k < fn ? ZCRCG : end);
+					send_data(z, fn ? z->frame + o : buf, k, o + k < fn ? ZCRCG : end);
 					o += k;
 					/* (a ZRPOS in the middle of the frame: the
 					   rest of it not sent) */

@@ -570,6 +570,58 @@ static int has_image(const dmc_vt *t)
 	return 0;
 }
 
+/* graphics that ask for far too much: each is drawn as far as it can be
+   seen, and soon (before, these ran for minutes, or took gigabytes) */
+static void test_vt_graphics_limits(void)
+{
+	dmc_vt *t = dmc_vt_new(80, 24, 2000);
+	int i, x, lines;
+	dmc_cell c;
+	char r[64];
+
+	/* a line whose ends are far off the picture still crosses it: along
+	   the picture's row 100, which is in the cells of row 5 */
+	dmc_vt_set_profile(t, "vt340");
+	vfeed(t, "\x1bP1pP[-999999999,100]");
+	for (i = 0; i < 200; i++)
+		vfeed(t, "V[999999999,100][-999999999,100]");
+	vfeed(t, "\x1b\\");
+	CHECK(dmc_vt_cell(t, 5, 40, &c) && (c.flags & DMC_CELL_IMAGE));
+	CHECK(!(dmc_vt_cell(t, 8, 40, &c) && (c.flags & DMC_CELL_IMAGE)));
+
+	/* positions added up past the largest number, and the largest circle
+	   many times round: the position stays one that can be reported */
+	vfeed(t, "\x1bP1pP[999999999,0][+999999999][+999999999]"
+		 "C(A999999999)[+999999999,+999999999]R(P)\x1b\\");
+	snprintf(r, sizeof(r), "%s", vreply(t));
+	CHECK(r[0] == '[' && strchr(r, ']'));
+
+	/* macrographs that run each other 16 times over, eight deep */
+	vfeed(t, "\x1bP1p@:AP[0,0]V[9,9]@;");
+	for (i = 'B'; i <= 'I'; i++) {
+		char name[] = { '@', ':', (char)i, 0 }, call[] = { '@', (char)(i - 1), 0 };
+		vfeed(t, name);
+		for (x = 0; x < 16; x++)
+			vfeed(t, call);
+		vfeed(t, "@;");
+	}
+	vfeed(t, "@IP[7,8]R(P)\x1b\\");
+	CHECK_STR(vreply(t), "[7,8]\r");
+
+	/* sixel images of 16 MB each from a few bytes: the scrollback keeps
+	   the newest of them, 128 MB at most */
+	dmc_vt_set_profile(t, "xterm");
+	vfeed(t, "\x1b[2J\x1b[H");
+	dmc_vt_set_cell_pixels(t, 16, 32);
+	for (i = 0; i < 12; i++)
+		vfeed(t, "\x1bP0;1q\"1;1;2048;2048~\x1b\\");
+	lines = 0;
+	for (i = -dmc_vt_history(t); i < 24; i++)
+		lines += dmc_vt_cell(t, i, 0, &c) && (c.flags & DMC_CELL_IMAGE);
+	CHECK(lines == 8 * 64);
+	dmc_vt_free(t);
+}
+
 /* BS and HT at the last column of a full line, compared with xterm */
 static void test_vt_right_margin(void)
 {
@@ -1727,6 +1779,7 @@ int main(int argc, char **argv)
 	test_vt();
 	test_vt_profiles();
 	test_vt_right_margin();
+	test_vt_graphics_limits();
 	test_vt_coding_system();
 	test_vt_format_in_margins();
 	test_vt_reports_in_margins();

@@ -71,6 +71,10 @@ enum {
 struct vt_image {
 	int refs;
 	uint32_t id;
+	/* vt.c's image_limit: the last walk that met it, and whether it
+	   found room for it */
+	uint32_t walk;
+	int kept;
 	int width, height;
 	uint32_t *pixels;
 	/* the cell size it was placed at: its tiles are cells of that size */
@@ -268,6 +272,9 @@ enum { MOUSE_NONE, MOUSE_X10, MOUSE_NORMAL, MOUSE_BUTTON, MOUSE_ANY };
 
 #define VT_PAGES 6
 #define VT_MAX_IMAGE 2048
+/* the most pixels (128 MB of them) in the pictures the lines hold: past it
+   the oldest pictures go */
+#define VT_MAX_IMAGE_PIXELS (32LL << 20)
 #define VT_NO_COLOR 0
 
 struct dmc_vt {
@@ -331,6 +338,10 @@ struct dmc_vt {
 	char answerback[32];
 	int changed;
 	uint32_t image_ids;
+	/* the pixels of the pictures that the lines hold, at most, and the
+	   walks image_limit made to count them */
+	long long image_pixels;
+	uint32_t image_walks;
 
 	/* the keys */
 	int enter_mode;         /* 0 CR, 1 CR LF, 2 LF */
@@ -579,9 +590,16 @@ struct raster {
 	int clip[4], has_clip;
 	int pattern_step;
 	int dirty;
+	/* the pixels gone over so far, near enough: what drawing has cost */
+	long long work;
 };
 struct raster *raster_new(int w, int h, int lw, int lh);
 void raster_free(struct raster *r);
+/* as far off the picture as a coordinate goes: two of them can be added or
+   subtracted in an int */
+#define RASTER_FAR (1 << 29)
+/* v held to +-RASTER_FAR */
+int raster_near(long long v);
 int raster_px(const struct raster *r, int x);
 int raster_py(const struct raster *r, int y);
 void raster_clear(struct raster *r, uint32_t c);
