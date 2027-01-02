@@ -568,6 +568,58 @@ void vt_set_title(dmc_vt *t, const char *s)
 /* ------------------------------------------------------------------ */
 /* images */
 
+/* n lines, the last first: the tiles of pictures with no room taken off */
+static void image_limit_lines(dmc_vt *t, struct vt_line **lines, int n)
+{
+	int x;
+	while (lines && --n >= 0) {
+		struct vt_line *l = lines[n];
+		for (x = 0; l->ex && x < l->cols; x++) {
+			struct vt_image *img = l->ex[x] ? l->ex[x]->img : NULL;
+			if (!img)
+				continue;
+			if (img->walk != t->image_walks) {
+				long long size = (long long)img->width * img->height;
+				img->walk = t->image_walks;
+				img->kept = t->image_pixels + size <= VT_MAX_IMAGE_PIXELS;
+				if (img->kept)
+					t->image_pixels += size;
+			}
+			if (!img->kept) {
+				l->ex[x]->img = NULL;
+				image_unref(img);
+			}
+		}
+	}
+}
+
+/*
+ * Picture img counted, now that lines hold it. When the pictures may be
+ * past VT_MAX_IMAGE_PIXELS, the lines are walked, the newest first, and
+ * the pictures that there is no room for are taken off. (A few bytes from
+ * the host make a picture of many megabytes, and the scrollback keeps
+ * each.)
+ */
+static void image_limit(dmc_vt *t, struct vt_image *img)
+{
+	int i;
+	t->image_pixels += (long long)img->width * img->height;
+	if (t->image_pixels <= VT_MAX_IMAGE_PIXELS)
+		return;
+	t->image_walks++;
+	t->image_pixels = (long long)img->width * img->height;
+	img->walk = t->image_walks;
+	img->kept = 1;
+	image_limit_lines(t, t->main_s, t->rows);
+	image_limit_lines(t, t->alt_s, t->rows);
+	for (i = 0; i < VT_PAGES; i++)
+		image_limit_lines(t, t->pages[i], t->rows);
+	for (i = t->hist_n - 1; i >= 0; i--) {
+		struct vt_line *l = hist_at(t, i);
+		image_limit_lines(t, &l, 1);
+	}
+}
+
 void vt_show_picture(dmc_vt *t, struct vt_image *img)
 {
 	int cw = img->cell_w, ch = img->cell_h, tx, ty, x, y;
@@ -598,6 +650,7 @@ void vt_show_picture(dmc_vt *t, struct vt_image *img)
 			}
 		}
 	}
+	image_limit(t, img);
 	image_unref(img);
 }
 
@@ -622,6 +675,7 @@ void vt_place_image(dmc_vt *t, struct vt_image *img)
 		for (ty = 0; ty < th && ty < t->rows; ty++)
 			for (tx = 0; tx < tw && tx < t->cols; tx++)
 				tile(t, t->screen[ty], tx, img, tx, ty);
+		image_limit(t, img);
 		image_unref(img);
 		return;
 	}
@@ -647,6 +701,7 @@ void vt_place_image(dmc_vt *t, struct vt_image *img)
 		t->cx = x0;
 	}
 	t->pending_wrap = 0;
+	image_limit(t, img);
 	image_unref(img);
 }
 

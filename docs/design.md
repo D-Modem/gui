@@ -162,7 +162,8 @@ items:
   SyncTERM copies of the ROMs, generated into `core/src/vt_data.c` by
   `tools/gen_vt_data.py`.
 - The tile of a picture (`dmc_vt_cell_image`: sixel, ReGIS, RIPscrip, the
-  Tektronix).
+  Tektronix). The screen and the scrollback keep a maximum of 128 MB of
+  pictures. When there are more, the library removes the oldest pictures.
 
 If the screen of a machine has its own size (40x25 for a C64), the library
 requests that size (`dmc_vt_requested_cols`). The view stretches its cells
