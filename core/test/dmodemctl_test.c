@@ -599,11 +599,10 @@ static void test_vt_graphics_limits(void)
 	/* macrographs that run each other 16 times over, eight deep */
 	vfeed(t, "\x1bP1p@:AP[0,0]V[9,9]@;");
 	for (i = 'B'; i <= 'I'; i++) {
-		char m[64];
-		int k = snprintf(m, sizeof(m), "@:%c", i);
+		char name[] = { '@', ':', (char)i, 0 }, call[] = { '@', (char)(i - 1), 0 };
+		vfeed(t, name);
 		for (x = 0; x < 16; x++)
-			k += snprintf(m + k, sizeof(m) - (size_t)k, "@%c", i - 1);
-		vfeed(t, m);
+			vfeed(t, call);
 		vfeed(t, "@;");
 	}
 	vfeed(t, "@IP[7,8]R(P)\x1b\\");
