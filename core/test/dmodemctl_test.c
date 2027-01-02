@@ -622,6 +622,43 @@ static void test_vt_graphics_limits(void)
 	dmc_vt_free(t);
 }
 
+/* the pixel at x, y of the picture on the screen of t (0: none), with
+   the screen's cells w by h pixels */
+static uint32_t picture_pixel(const dmc_vt *t, int x, int y, int w, int h)
+{
+	dmc_image im = { 0 };
+	const uint32_t *px = dmc_vt_cell_image(t, y / h, x / w, &im);
+
+	x = im.tx * im.cell_width + x % w;
+	y = im.ty * im.cell_height + y % h;
+	return px && x < im.width && y < im.height ? px[y * im.width + x] : 0;
+}
+
+/* a ReGIS circle is the same to the left and the right of its centre, and
+   above and below it */
+static void test_vt_circle(void)
+{
+	const int cx = 300, cy = 200, w = 10, h = 20;
+	dmc_vt *t = dmc_vt_new(80, 24, 0);
+	int x, y, dots = 0, odd = 0;
+
+	dmc_vt_set_profile(t, "vt340");
+	dmc_vt_set_cell_pixels(t, w, h);
+	vfeed(t, "\x1bP1pS(E)P[300,200]C[+80]\x1b\\");
+	for (y = -90; y <= 90; y++)
+		for (x = -90; x <= 90; x++) {
+			uint32_t p = picture_pixel(t, cx + x, cy + y, w, h);
+			dots += p != picture_pixel(t, cx, cy, w, h);
+			odd += p != picture_pixel(t, cx - x, cy + y, w, h) ||
+				p != picture_pixel(t, cx + x, cy - y, w, h);
+		}
+	CHECK(dots > 400 && dots < 700);
+	CHECK(odd == 0);
+	if (odd)
+		printf("circle: %d dots, %d have no equal\n", dots, odd);
+	dmc_vt_free(t);
+}
+
 /* BS and HT at the last column of a full line, compared with xterm */
 static void test_vt_right_margin(void)
 {
@@ -1779,6 +1816,7 @@ int main(int argc, char **argv)
 	test_vt();
 	test_vt_profiles();
 	test_vt_right_margin();
+	test_vt_circle();
 	test_vt_graphics_limits();
 	test_vt_coding_system();
 	test_vt_format_in_margins();

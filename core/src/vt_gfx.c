@@ -447,7 +447,10 @@ static void pixel_arc(struct raster *r, int cx, int cy, double rx, double ry,
 	int steps, lx = 0, ly = 0, i;
 	/* (past a whole turn it would only be drawn again) */
 	sweep = sweep > 360 ? 360 : sweep < -360 ? -360 : sweep;
-	steps = clampi(roundi(fabs(sweep) / 360 * (big * 2 > 8.0 ? big * 2 : 8.0) * M_PI),
+	/* (a part of a step is left out, not rounded: a circle's two halves
+	   stay equal) */
+	steps = clampi((int)fmin(fabs(sweep) / 360 * (big * 2 > 8.0 ? big * 2 : 8.0) * M_PI,
+				 ARC_STEPS),
 		       16, ARC_STEPS);
 	r->work += 64LL * steps;
 	for (i = 0; i <= steps; i++) {
