@@ -172,6 +172,27 @@ static void test_ppk(void)
 		dmc_ssh_free_string(out);
 	}
 	CHECK(dmc_ssh_key_encrypted("not a key") == 0);
+
+	/* a file cut short after any byte (a copy of that size, so that a
+	   read past its end is found): refused */
+	for (i = 0; i < (int)strlen(ppk_v3) - 64; i++) {
+		char *cut = malloc((size_t)i + 1), *no = NULL;
+		if (!cut)
+			break;
+		memcpy(cut, ppk_v3, (size_t)i);
+		cut[i] = 0;
+		CHECK(dmc_ssh_key_public(cut, "sesame", &no) < 0);
+		dmc_ssh_free_string(no);
+		free(cut);
+	}
+	/* a file that asks for hours of Argon2 work: refused at once */
+	{
+		char slow[sizeof(ppk_v3) + 16], *no = NULL;
+		const char *at = strstr(ppk_v3, "Passes: 2") + 8;
+		snprintf(slow, sizeof(slow), "%.*s999999999%s", (int)(at - ppk_v3), ppk_v3, at + 1);
+		CHECK(dmc_ssh_key_public(slow, "sesame", &no) < 0);
+		dmc_ssh_free_string(no);
+	}
 }
 
 static const char *host, *user, *password;

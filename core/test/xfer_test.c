@@ -700,6 +700,76 @@ static void hex_both_ways(int p)
 	}
 }
 
+/* what a receiver of protocol p says of the line from the remote (n
+   bytes), once it has ended: its result, and the size it was told */
+static dmc_xfer_status received_of(int p, const char *line, size_t n)
+{
+	char dst[600];
+	dmc_xfer_status rs;
+	snprintf(dst, sizeof(dst), "%s/dst", tmp);
+	empty_dir(dst);
+	dmc_xfer *r = dmc_xfer_receive(p, dst, "image.bin");
+	dmc_xfer_feed(r, line, (int)n);
+	for (int i = 0; i < 300; i++) {
+		xfer_sleep(10);
+		dmc_xfer_get_status(r, &rs);
+		if (!rs.running || rs.size != -1)
+			break;
+	}
+	dmc_xfer_cancel(r);
+	dmc_xfer_free(r);
+	return rs;
+}
+
+/* records that are damaged but have a good checksum */
+static void hex_bad_records(void)
+{
+	/* an extended address (types 2 and 4) of no bytes, and of one */
+	static const char *const bad[] = { ":00000002FE\r\n", ":00000004FC\r\n",
+					   ":0100000201FC\r\n" };
+	for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+		dmc_xfer_status rs = received_of(DMC_XFER_INTEL_HEX, bad[i], strlen(bad[i]));
+		CHECK(strstr(rs.result, "extended address") != NULL, "%.11s: %s", bad[i], rs.result);
+	}
+	/* a data record of no bytes far away: not part of the image */
+	static const char empty[] = ":0300300002337A1E\r\n:00FFFF0002\r\n:00000001FF\r\n";
+	char got[700];
+	snprintf(got, sizeof(got), "%s/dst/image.bin", tmp);
+	dmc_xfer_status rs = received_of(DMC_XFER_INTEL_HEX, empty, sizeof(empty) - 1);
+	CHECK(!rs.result[0], "an empty record: %s", rs.result);
+	check_same(got, (const unsigned char *)"\x02\x33\x7a", 3, 0, "an empty record");
+}
+
+/* a Kermit packet of type with data (a one-character check) at b: its length */
+static size_t kermit_packet(char *b, int seq, int type, const char *data)
+{
+	size_t n = strlen(data);
+	int sum = 0;
+	b[0] = 1;
+	b[1] = (char)(32 + n + 3);
+	b[2] = (char)(32 + seq);
+	b[3] = (char)type;
+	memcpy(b + 4, data, n);
+	for (size_t i = 1; i < n + 4; i++)
+		sum += (unsigned char)b[i];
+	b[n + 4] = (char)(32 + ((sum + ((sum & 192) >> 6)) & 63));
+	b[n + 5] = '\r';
+	return n + 6;
+}
+
+/* a size in KB too large for a count of bytes (2^64 and a little more) is a
+   size not known */
+static void kermit_huge_size(void)
+{
+	char line[300];
+	size_t n = kermit_packet(line, 0, 'S', "~* @-#Y1");
+	n += kermit_packet(line + n, 1, 'F', "image.bin");
+	n += kermit_packet(line + n, 2, 'A', "!118014398509481989");
+	dmc_xfer_status rs = received_of(DMC_XFER_KERMIT, line, n);
+	CHECK(rs.size == -1, "Kermit's size: %lld", rs.size);
+	CHECK(!strcmp(rs.file, "image.bin"), "Kermit's file: %s", rs.file);
+}
+
 static void text_both_ways(void)
 {
 	char src[600], dst[600], a[700], got[700];
@@ -951,7 +1021,9 @@ int main(void)
 	}
 	hex_both_ways(DMC_XFER_INTEL_HEX);
 	hex_both_ways(DMC_XFER_SREC);
+	hex_bad_records();
 	printf("hex records\n");
+	kermit_huge_size();
 	text_both_ways();
 	text_delays();
 	printf("plain text\n");
